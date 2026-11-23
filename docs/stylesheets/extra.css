@@ -5,7 +5,8 @@
    ============================================================================ */
 
 :root,
-[data-md-color-scheme="default"] {
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
   --md-primary-fg-color: #0f2b48;
   --md-primary-fg-color--light: #1b4965;
   --md-primary-fg-color--dark: #0a1c2e;
@@ -30,35 +31,6 @@
   --dos-badge-cold-text: #0284c7;
   --dos-badge-perf-bg: rgba(16, 185, 129, 0.08);
   --dos-badge-perf-text: #059669;
-}
-
-[data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #0f172a;
-  --md-primary-fg-color--light: #1e293b;
-  --md-primary-fg-color--dark: #090e1a;
-  --md-accent-fg-color: #38bdf8;
-  --md-accent-fg-color--transparent: rgba(56, 189, 248, 0.1);
-  --md-default-bg-color: #0b1120;
-  --md-code-bg-color: #111827;
-
-  --dos-surface: #111827;
-  --dos-surface-subtle: #162032;
-  --dos-surface-elevated: #1e293b;
-  --dos-border: #1e293b;
-  --dos-border-subtle: #273549;
-  --dos-text-main: #f8fafc;
-  --dos-text-muted: #94a3b8;
-
-  /* Flat, clean cards: NO big fuzzy drop shadows */
-  --dos-card-shadow: none;
-  --dos-card-hover-shadow: none;
-
-  --dos-badge-hot-bg: rgba(239, 68, 68, 0.15);
-  --dos-badge-hot-text: #f87171;
-  --dos-badge-cold-bg: rgba(56, 189, 248, 0.15);
-  --dos-badge-cold-text: #38bdf8;
-  --dos-badge-perf-bg: rgba(52, 211, 153, 0.15);
-  --dos-badge-perf-text: #34d399;
 }
 
 /* Typography refinements - compact, readable, refined */
@@ -192,10 +164,6 @@
   text-decoration: none !important;
   box-shadow: none !important;
   transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-[data-md-color-scheme="slate"] .dos-btn-primary {
-  color: #090e1a !important;
 }
 
 .dos-btn-primary:hover {
