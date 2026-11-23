@@ -2,9 +2,9 @@
 site_name = "Data-Oriented Solver"
 site_description = "High-performance C++17 scientific solver evaluating AoS, SoA, and tiled AoSoA layouts, expression template loop fusion, and compile-time SI units."
 site_author = "Ahmed EZ-ZOUINE"
-site_url = "https://ahmedez-zouine.github.io/data-oriented-solver/"
-repo_name = "ahmedez-zouine/data-oriented-solver"
-repo_url = "https://github.com/ahmedez-zouine/data-oriented-solver"
+site_url = "https://archsys-solvers.github.io/data-oriented-solver/"
+repo_name = "archsys-solvers/data-oriented-solver"
+repo_url = "https://github.com/archsys-solvers/data-oriented-solver"
 copyright = "Copyright &copy; 2026 Ahmed EZ-ZOUINE &middot; MIT License"
 
 extra_css = ["stylesheets/extra.css"]
@@ -101,7 +101,7 @@ toggle.name = "Switch to system preference"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/ahmedez-zouine/data-oriented-solver"
+link = "https://github.com/archsys-solvers/data-oriented-solver"
 
 [project.markdown_extensions]
 abbr = {}
