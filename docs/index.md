@@ -18,7 +18,7 @@ hide:
   <div class="dos-hero-actions">
     <a class="dos-btn-primary" href="getting-started/build/">Get Started &rarr;</a>
     <a class="dos-btn-secondary" href="performance/multi-arch/">Explore Benchmarks</a>
-    <a class="dos-btn-secondary" href="https://github.com/ahmedez-zouine/data-oriented-solver" target="_blank" rel="noopener">GitHub</a>
+    <a class="dos-btn-secondary" href="https://github.com/archsys-solvers/data-oriented-solver" target="_blank" rel="noopener">GitHub</a>
   </div>
 </div>
 
@@ -83,7 +83,7 @@ hide:
 
 ```bash
 # Clone and build
-git clone https://github.com/ahmedez-zouine/data-oriented-solver.git
+git clone https://github.com/archsys-solvers/data-oriented-solver.git
 cd data-oriented-solver
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel

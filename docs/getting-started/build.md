@@ -22,7 +22,7 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
 
     ```bash
     # 1. Clone repository
-    git clone https://github.com/ahmedez-zouine/data-oriented-solver.git
+    git clone https://github.com/archsys-solvers/data-oriented-solver.git
     cd data-oriented-solver
 
     # 2. Configure Release build (-O3 -march=native enabled by default)
@@ -38,7 +38,7 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
 === "Windows (MSVC)"
 
     ```cmd
-    git clone https://github.com/ahmedez-zouine/data-oriented-solver.git
+    git clone https://github.com/archsys-solvers/data-oriented-solver.git
     cd data-oriented-solver
 
     cmake -S . -B build
