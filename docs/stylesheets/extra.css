@@ -5,8 +5,24 @@
    ============================================================================ */
 
 :root,
+html {
+  color-scheme: only light;
+}
+
+[data-md-component="palette"] {
+  display: none !important;
+}
+
+:root,
 [data-md-color-scheme="default"],
 [data-md-color-scheme="slate"] {
+  color-scheme: only light;
+  --md-default-bg-color: #ffffff;
+  --md-default-fg-color: #0f172a;
+  --md-default-fg-color--light: #475569;
+  --md-default-fg-color--lighter: #64748b;
+  --md-code-bg-color: #f8fafc;
+  --md-code-fg-color: #0f172a;
   --md-primary-fg-color: #0f2b48;
   --md-primary-fg-color--light: #1b4965;
   --md-primary-fg-color--dark: #0a1c2e;
