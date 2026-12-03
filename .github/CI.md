@@ -4,10 +4,10 @@ Each pull request to `Master` or `main` starts 12 jobs. Pushes to either branch 
 
 | Workflow | Configurations | What a pass tells the reviewer |
 | --- | --- | --- |
-| [Build and CTest](workflows/ci.yml) | Ubuntu GCC Release and Debug, Ubuntu Clang Release, macOS AppleClang Release, Windows MSVC Release | The C++17 targets build and each of the 36 required tests passes. |
-| [Sanitizers](workflows/sanitizers.yml) | Ubuntu Clang Debug | All 36 cases and the quick benchmark complete with address, leak and undefined behavior checks enabled. |
-| [SonarCloud Code Analysis](workflows/sonarcloud.yml) | Ubuntu 24.04, GCC 13, Debug | Checks 36 tests, exports line and branch coverage and waits for the SonarCloud quality gate on trusted builds. |
-| [Benchmark smoke checks](workflows/benchmarks.yml) | Ubuntu GCC, Ubuntu Clang, macOS AppleClang | The quick run produces a data row in each of 4 CSV tables and a readable JSON profile with a CPU architecture. |
+| [Build and CTest](workflows/ci.yml) | Ubuntu GCC Release and Debug, Ubuntu Clang Release, macOS AppleClang Release, Windows MSVC Release | The C++17 targets build and each of the 37 required tests passes. |
+| [Sanitizers](workflows/sanitizers.yml) | Ubuntu Clang Debug | All 37 cases and the quick benchmark complete with address, leak and undefined behavior checks enabled. |
+| [SonarCloud Code Analysis](workflows/sonarcloud.yml) | Ubuntu 24.04, GCC 13, Debug | Checks 37 tests, exports line and branch coverage and waits for the SonarCloud quality gate on trusted builds. |
+| [Benchmark smoke checks](workflows/benchmarks.yml) | Ubuntu GCC, Ubuntu Clang, macOS AppleClang | The quick run produces a data row in each of 4 CSV tables and a readable JSON profile with a CPU architecture. The n-body benchmark prints one row for each of its 3 layouts and 2 kernels. |
 | [C++17 public API](workflows/public-api.yml) | Ubuntu GCC and Clang | Each public header compiles as the only include in a translation unit. A separate application links `dos::solvers` and `dos::dsl` and checks one Jacobi update. |
 
 ## Reproduce the public API check
@@ -26,7 +26,7 @@ The [Pages workflow](workflows/docs.yml) builds and deploys the documentation on
 
 ## Read a test result
 
-The job summary counts passes in 2 groups. The first contains `RegressionTest_1` through `RegressionTest_32`. The second contains 4 focused tests.
+The job summary counts passes in 2 groups. The first contains `RegressionTest_1` through `RegressionTest_32`. The second contains 5 focused tests.
 
 | Case | Coverage |
 | --- | --- |
@@ -34,6 +34,7 @@ The job summary counts passes in 2 groups. The first contains `RegressionTest_1`
 | `layouts` | Cell sizes, alignment and field storage. |
 | `dsl_fusion` | Fused expression values, allocation counts and mismatched field lengths. |
 | `jacobi_2d` | Three boundary policies across six grid widths, with a tolerance of 1e-12 for layout agreement. |
+| `nbody` | One analytic two-body force, then three steps and a last force evaluation with the AoS, SoA and AoSoA (W = 4 and 8) particle layouts, with and without hot/cold split, agreeing within a relative 1e-9, including partly filled tiles. |
 
 CI reads CTest's JUnit report and checks each required name. A missing, skipped or failing required test appears by name in the summary. New cases run automatically. To make a new case mandatory, add its name to the [report checker](scripts/check_ctest_report.py).
 
