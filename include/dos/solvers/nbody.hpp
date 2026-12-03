@@ -100,20 +100,8 @@ struct SymplecticEuler {
 
     void operator()(ParticlesSoA& s, double dt) const noexcept {
         using F = ParticlesSoA;
-        double* IZEM_RESTRICT x = s.data(F::x);
-        double* IZEM_RESTRICT y = s.data(F::y);
-        double* IZEM_RESTRICT z = s.data(F::z);
-        double* IZEM_RESTRICT vx = s.data(F::vx);
-        double* IZEM_RESTRICT vy = s.data(F::vy);
-        double* IZEM_RESTRICT vz = s.data(F::vz);
-        const double* IZEM_RESTRICT ax = s.data(F::ax);
-        const double* IZEM_RESTRICT ay = s.data(F::ay);
-        const double* IZEM_RESTRICT az = s.data(F::az);
-        const std::size_t n = s.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            vx[i] += ax[i] * dt; vy[i] += ay[i] * dt; vz[i] += az[i] * dt;
-            x[i] += vx[i] * dt;  y[i] += vy[i] * dt;  z[i] += vz[i] * dt;
-        }
+        step(s.data(F::x), s.data(F::y), s.data(F::z), s.data(F::vx), s.data(F::vy), s.data(F::vz),
+             s.data(F::ax), s.data(F::ay), s.data(F::az), s.size(), dt);
     }
 
     template<std::size_t W>
@@ -127,6 +115,20 @@ struct SymplecticEuler {
                 t[ti].x[l] += t[ti].vx[l] * dt;  t[ti].y[l] += t[ti].vy[l] * dt;
                 t[ti].z[l] += t[ti].vz[l] * dt;
             }
+    }
+
+private:
+    // GCC 13 leaves the loop scalar when the restrict pointers are locals
+    // initialized from the layout ("no vectype for stmt"); as parameters, it
+    // vectorizes it.
+    static void step(double* IZEM_RESTRICT x, double* IZEM_RESTRICT y, double* IZEM_RESTRICT z,
+                     double* IZEM_RESTRICT vx, double* IZEM_RESTRICT vy, double* IZEM_RESTRICT vz,
+                     const double* IZEM_RESTRICT ax, const double* IZEM_RESTRICT ay,
+                     const double* IZEM_RESTRICT az, std::size_t n, double dt) noexcept {
+        for (std::size_t i = 0; i < n; ++i) {
+            vx[i] += ax[i] * dt; vy[i] += ay[i] * dt; vz[i] += az[i] * dt;
+            x[i] += vx[i] * dt;  y[i] += vy[i] * dt;  z[i] += vz[i] * dt;
+        }
     }
 };
 } // namespace dos
