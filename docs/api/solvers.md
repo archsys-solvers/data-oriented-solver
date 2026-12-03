@@ -78,7 +78,7 @@ All layout solver variants (`JacobiAoS`, `JacobiSoA`, and `JacobiAoSoA`) are ver
 
 `dos/solvers/nbody.hpp` applies two kernels to the particle layouts of `dos/layout/particle_layouts.hpp`: `ParticlesAoS`, `ParticlesSoA` and `ParticlesAoSoA<W>`. A particle holds 14 doubles (112 B, the size of `AoSCell`): the hot fields $x, y, z, v_x, v_y, v_z, m, a_x, a_y, a_z$ and 4 cold fields that no kernel reads.
 
-`GravityForce` computes all-pairs gravity with Plummer softening $\varepsilon^2$ (default $10^{-3}$, $G = 1$):
+`GravityForce` computes all-pairs gravity with Plummer softening $\varepsilon^2$ (finite and positive, default $10^{-3}$, $G = 1$):
 
 $$
 \mathbf{a}_i = \sum_{j} \frac{m_j \, (\mathbf{x}_j - \mathbf{x}_i)}{\left(\lVert \mathbf{x}_j - \mathbf{x}_i \rVert^2 + \varepsilon^2\right)^{3/2}}

@@ -1,15 +1,14 @@
 """Plot the CSV files of tools/nbody/run_nbody.sh (needs matplotlib only)."""
-import csv, pathlib, sys
+import csv, os, pathlib, sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 root = pathlib.Path(__file__).resolve().parents[2]
-# usage: plot_nbody.py [results_dir] [L1d_KiB L2_KiB L3_KiB]  (cache sizes of the measured core)
+# NBODY_MACHINE labels the measured host on the timing figures.
 res = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "nbody_results" / "local"
 out = res
-KIB = [int(v) for v in sys.argv[2:5]] if len(sys.argv) >= 5 else [48, 2048, 30720]
-COL = {"aos": "#c0392b", "soa": "#2471a3", "aosoa": "#1e8449"}
+COL = {"aos": "#34445a", "soa": "#00786e", "aosoa": "#ac4f17"}
 LAB = {"aos": "AoS", "soa": "SoA", "aosoa": "AoSoA (W=8)"}
 
 def rows(name):
@@ -19,37 +18,42 @@ def rows(name):
     with p.open() as f:
         return list(csv.DictReader(f))
 
-def series(data, key, layout):
-    pts = sorted((int(r["n"]), float(r[key])) for r in data if r["layout"] == layout)
-    return [p[0] for p in pts], [p[1] for p in pts]
+def plot_timing(kernel, title, ylabel):
+    data = rows(f"sweep_{kernel}.csv")
+    if not data:
+        return
+    fig, ax = plt.subplots(figsize=(7.2, 4.2))
+    fig.subplots_adjust(left=0.14, right=0.96, bottom=0.18, top=0.76)
+    fig.text(0.14, 0.94, title, fontsize=16, weight="bold", va="top")
+    label = os.environ.get("NBODY_MACHINE", "")
+    fig.text(0.14, 0.85, "  |  ".join(filter(None, (label, "Median time per kernel call"))),
+             fontsize=10, color="#465462")
+    for layout, marker, style in zip(COL, ("o", "s", "^"), ("-", "--", "-.")):
+        subset = sorted((int(r["n"]), float(r["median_s"])) for r in data if r["layout"] == layout)
+        sizes = [n for n, _ in subset]
+        rates = [(n*n if kernel == "force" else n*120) / t / 1e9 for n, t in subset]
+        ax.plot(sizes, rates, marker=marker, linestyle=style, color=COL[layout],
+                linewidth=2, markersize=6, label=LAB[layout])
+    ax.set(xscale="log", xlabel="Particles", ylabel=ylabel, ylim=(0, None))
+    ticks = sorted({int(r["n"]) for r in data})
+    ax.minorticks_off()
+    ax.set_xticks(ticks, [f"{v:,}" for v in ticks], rotation=20 if len(ticks) > 6 else 0)
+    ax.grid(axis="y", alpha=0.22)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, ncol=3, loc="upper left", bbox_to_anchor=(0, 1.16))
+    for ext in ("png", "pdf"):
+        fig.savefig(out / f"fig_nbody_{kernel}.{ext}", dpi=180)
+    plt.close(fig)
 
-plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
-
-# ---- Figure 1: timing sweeps
-force, integ = rows("sweep_force.csv"), rows("sweep_integrate.csv")
-fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-for l in COL:
-    x, y = series(force, "g_work_per_s", l)
-    ax[0].plot(x, y, "o-", color=COL[l], label=LAB[l])
-    x, y = series(integ, "useful_gb_s", l)
-    ax[1].plot(x, y, "o-", color=COL[l], label=LAB[l])
-ax[0].set(xscale="log", xlabel="particles N", ylabel="G interactions / s",
-          title="Force kernel (all-pairs, O(N²)): compute-bound", ylim=(0, None))
-ax[1].set(xscale="log", xlabel="particles N", ylabel="useful GB/s (120 B / particle)",
-          title="Integrate kernel (streaming): cache → DRAM", ylim=(0, None))
-# AoS footprint thresholds on the integrate plot: 48 KiB L1d, 2 MiB L2, 30 MiB L3
-for size, name in [(KIB[0] * 1024, "L1d"), (KIB[1] * 1024, "L2"), (KIB[2] * 1024, "L3")]:
-    n = size / 112
-    ax[1].axvline(n, color="#999", lw=0.8, ls=":")
-    ax[1].text(n, ax[1].get_ylim()[1] * 0.97, f" AoS fills {name}", rotation=90, va="top", fontsize=8, color="#666")
-for a in ax:
-    a.grid(alpha=0.25)
-ax[0].legend(frameon=False)
-fig.tight_layout()
-fig.savefig(out / "fig1_timing.png", dpi=160)
+plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
+                     "pdf.fonttype": 42})
+plot_timing("force", "All-pairs gravity throughput", "Billion pair evaluations / s")
+plot_timing("integrate", "Particle integration throughput", "Modeled useful bandwidth (GB/s)")
 
 # ---- Figure 2: cachegrind + heapline
 cg, hl = rows("cachegrind.csv"), rows("heapline.csv")
+if not cg and not hl:
+    sys.exit(0)
 fig, ax = plt.subplots(1, 3, figsize=(12, 3.8))
 def bars(a, data, kernel, key, title, ylabel, scale=1.0):
     sel = [r for r in data if r["kernel"] == kernel]
@@ -77,4 +81,4 @@ if hl:
     ax[2].tick_params(axis="x", labelsize=8)
 fig.tight_layout()
 fig.savefig(out / "fig2_cache_footprint.png", dpi=160)
-print("wrote", out / "fig1_timing.png", out / "fig2_cache_footprint.png")
+print("wrote", out / "fig2_cache_footprint.png")

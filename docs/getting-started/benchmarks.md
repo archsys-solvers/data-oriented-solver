@@ -93,3 +93,17 @@ This ensures full reproducibility when sharing or comparing benchmark data acros
 ```
 
 `--split` leaves out the cold fields of the SoA and AoSoA layouts. [`tools/nbody/run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/run_nbody.sh) runs the sweep on Linux, with `perf stat`, cachegrind and an optional heap tracer when they are installed, and writes CSV files to `nbody_results/local/`.
+
+### Apple M1 measurements
+
+These plots use a single thread on an Apple M1 with AppleClang 21.0.0 and the CMake Release build. Each point uses one warm-up call followed by seven timed calls in one process. All three layouts retain their cold fields, and AoSoA uses eight lanes per tile. The layout run order rotates at each size.
+
+[![Gravity throughput for AoS, SoA and AoSoA on Apple M1](../assets/fig_nbody_force.png)](../assets/fig_nbody_force.pdf)
+
+The gravity plot divides $N^2$ pair evaluations, including self terms, by the median call time. At 8,192 particles, SoA reached 1.20 billion pair evaluations per second.
+
+[![Modeled integration bandwidth for three particle layouts on Apple M1](../assets/fig_nbody_integrate.png)](../assets/fig_nbody_integrate.pdf)
+
+The integration plot divides $120N$ useful bytes (nine double reads and six writes per particle) by the median time. At 1,048,576 particles, AoSoA took 2.44 ms and AoS took 4.39 ms. The CSV column `modeled_layout_gb_s` uses the layout byte model and the best time. Measuring physical memory traffic requires hardware counters.
+
+Click either figure for its vector PDF. To repeat a point, run `./build/nbody_benchmark --layout soa --kernel force --n 8192 --reps 7`. A zero-duration sample exits with a diagnostic asking for a larger particle count.
