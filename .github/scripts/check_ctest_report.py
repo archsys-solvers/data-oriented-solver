@@ -5,7 +5,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 REGRESSIONS = {f"RegressionTest_{i}" for i in range(1, 33)}
-FOCUSED = {"units", "layouts", "dsl_fusion", "jacobi_2d"}
+FOCUSED = {"units", "layouts", "dsl_fusion", "jacobi_2d", "nbody"}
 
 
 def main():
@@ -25,7 +25,7 @@ def main():
         "### CTest results", "",
         "| Test group | Passed | Required |", "| --- | ---: | ---: |",
         f"| Regression cases | {len(REGRESSIONS & passed)} | {len(REGRESSIONS)} |",
-        f"| Units, layouts, fusion and 2D Jacobi | {len(FOCUSED & passed)} | {len(FOCUSED)} |",
+        f"| Units, layouts, fusion, 2D Jacobi and n-body | {len(FOCUSED & passed)} | {len(FOCUSED)} |",
     ]
     if missing:
         summary.extend(["", "Required cases without a pass: " + ", ".join(missing)])
