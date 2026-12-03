@@ -4,7 +4,7 @@ title: Tests & Benchmarks
 
 # Tests & Benchmarks
 
-The project includes an automated test suite of 36 unit tests and a multi-workload benchmark harness that measures stencil sweeps, expression-template loop fusion, multi-threading scaling, and scattered cell lookups.
+The project includes an automated test suite of 37 unit tests and a multi-workload benchmark harness that measures stencil sweeps, expression-template loop fusion, multi-threading scaling, and scattered cell lookups.
 
 ## Automated Test Suite
 
@@ -14,7 +14,7 @@ Run the full test suite using CTest:
 ctest --test-dir build --output-on-failure
 ```
 
-The 36 automated tests cover five core functional domains:
+The 37 automated tests cover six core functional domains:
 
 | Test Group | Tests | Description |
 | :--- | :---: | :--- |
@@ -22,6 +22,7 @@ The 36 automated tests cover five core functional domains:
 | **`layouts`** | 1 | Asserts exact byte sizes, 64-byte alignment boundaries, and hot/cold field partitioning. |
 | **`dsl_fusion`** | 1 | Instruments global heap allocations to verify **zero temporary allocations** during expression evaluation. |
 | **`jacobi_2d`** | 1 | Validates cross-layout numerical equivalence between AoS, SoA, and AoSoA across 6 grid sizes ($10^{-12}$ tolerance). |
+| **`nbody`** | 1 | Checks one analytic two-body force, then the agreement of the AoS, SoA and AoSoA particle layouts, with and without hot/cold split, including partly filled tiles ($10^{-9}$ relative tolerance). |
 | **Regression Suite** | 32 | Exercises line solvers, Dirichlet/Neumann/Periodic boundary conditions, and edge-case domain dimensions. |
 
 To run an individual test with verbose diagnostics:
@@ -80,3 +81,15 @@ Every benchmark execution automatically generates `platform_profile.json` in the
 ```
 
 This ensures full reproducibility when sharing or comparing benchmark data across different machines.
+
+## N-Body Benchmark
+
+`./build/nbody_benchmark` measures one layout and one kernel per process and prints one CSV row, so `perf stat`, `valgrind --tool=cachegrind` or an `LD_PRELOAD` heap tracer can wrap a single measurement:
+
+```bash
+./build/nbody_benchmark --header
+./build/nbody_benchmark --layout soa --kernel force --n 8192 --reps 5
+./build/nbody_benchmark --layout aosoa --kernel integrate --n 4000000 --reps 10 --split
+```
+
+`--split` leaves out the cold fields of the SoA and AoSoA layouts. [`tools/nbody/run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/run_nbody.sh) runs the sweep on Linux, with `perf stat`, cachegrind and an optional heap tracer when they are installed, and writes CSV files to `nbody_results/local/`.
