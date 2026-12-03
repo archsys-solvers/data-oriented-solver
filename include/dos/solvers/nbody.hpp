@@ -4,6 +4,7 @@
 #include "dos/layout/particle_layouts.hpp"
 #include <cmath>
 #include <cstddef>
+#include <stdexcept>
 
 namespace dos {
 // m / (|d|^2 + eps^2)^(3/2): the factor of d in the acceleration one particle
@@ -14,13 +15,17 @@ inline double gravity_factor(double dx, double dy, double dz, double m, double s
 }
 
 // All-pairs gravity with Plummer softening (G = 1): writes a = sum_j m_j d / |d|^3
-// for every particle. O(N^2) and compute-bound; it reads x y z m only.
+// for every particle. O(N^2) in particle pairs; it reads x y z m only.
 // The reductions vectorize only when the compiler may reassociate them
 // (-fassociative-math and the flags it needs, see dos_nbody_math in
 // CMakeLists.txt). Without them, as with MSVC, SoA and AoS sum in scalar order
 // while AoSoA still vectorizes its explicit per-lane sums.
 struct GravityForce {
-    double softening2 = 1e-3;
+    explicit GravityForce(double value = 1e-3) : softening2(value) {
+        if (!std::isfinite(value) || value <= 0.0)
+            throw std::invalid_argument("softening2 must be finite and positive");
+    }
+    const double softening2;
 
     void operator()(ParticlesAoS& s) const noexcept {
         ParticleRecord* IZEM_RESTRICT p = s.data();

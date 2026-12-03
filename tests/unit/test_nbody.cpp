@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 using namespace dos;
 
@@ -15,6 +16,8 @@ double max_scaled_diff(const A& a, const B& b) {
     for (std::size_t i = 0; i < a.size(); ++i) {
         const ParticleState x = a.state(i), y = b.state(i);
         for (std::size_t k = 0; k < x.size(); ++k) {
+            if (!std::isfinite(x[k]) || !std::isfinite(y[k]))
+                return std::numeric_limits<double>::infinity();
             scale[k] = std::max({scale[k], std::abs(x[k]), std::abs(y[k])});
             diff[k] = std::max(diff[k], std::abs(x[k] - y[k]));
         }
@@ -40,8 +43,14 @@ bool two_body(L& s, void (*place)(L&, std::size_t, double)) {
     GravityForce{}(s);
     const double expected = 1.0 / std::pow(1.0 + GravityForce{}.softening2, 1.5);
     const ParticleState a = s.state(0), b = s.state(1);
-    return std::abs(a[6] - expected) < 1e-14 && std::abs(b[6] + expected) < 1e-14 &&
+    const bool force_ok = std::abs(a[6] - expected) < 1e-14 && std::abs(b[6] + expected) < 1e-14 &&
            a[7] == 0 && a[8] == 0 && b[7] == 0 && b[8] == 0;
+    const double dt = 0.5;
+    SymplecticEuler{}(s, dt);
+    const auto updated = s.state(0);
+    const double velocity = a[3] + expected * dt;
+    return force_ok && std::abs(updated[3] - velocity) < 1e-14 &&
+           std::abs(updated[0] - (a[0] + velocity * dt)) < 1e-14;
 }
 
 int main() {
@@ -66,6 +75,16 @@ int main() {
             auto& t = s.data()[0]; t.x[i] = x; t.y[i] = t.z[i] = 0; t.m[i] = 1;
         });
     if (!analytic) return 3;
+
+    for (double invalid : {0.0, -1.0, std::numeric_limits<double>::infinity(),
+                           std::numeric_limits<double>::quiet_NaN()}) {
+        try {
+            (void)GravityForce{invalid};
+            return 4;
+        } catch (const std::invalid_argument&) {}
+    }
+    aos.data()[0].ax = std::numeric_limits<double>::quiet_NaN();
+    if (std::isfinite(max_scaled_diff(aos, soa))) return 5;
 
     int failures = 0;
     for (std::size_t n : {1u, 7u, 8u, 9u, 1000u, 1003u}) {

@@ -17,7 +17,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 template<class L>
-void run(bool force, std::size_t n, int reps, bool split) {
+int run(bool force, std::size_t n, int reps, bool split) {
     L s(n, split);
     auto step = [&] {
         if (force) dos::GravityForce{}(s);
@@ -31,10 +31,16 @@ void run(bool force, std::size_t n, int reps, bool split) {
         seconds = std::chrono::duration<double>(Clock::now() - start).count();
     }
     std::sort(t.begin(), t.end());
-    const double best = t.front(), median = t[t.size() / 2];
+    const double best = t.front();
+    if (best <= 0.0) {
+        std::fputs("Sample below clock resolution. Increase --n.\n", stderr);
+        return 1;
+    }
+    const auto middle = t.size() / 2;
+    const double median = (t[(t.size() - 1) / 2] + t[middle]) * 0.5;
 
     // Work and bytes per call. "useful" counts the bytes the kernel needs;
-    // "layout" counts what the layout brings in with them (the whole 112 B
+    // "layout" models full-record traffic for AoS (one 112 B
     // record for AoS, 224 B for integrate with its read-modify-write).
     const double N = static_cast<double>(n);
     const bool aos = std::string_view(L::name) == "aos";
@@ -48,9 +54,10 @@ void run(bool force, std::size_t n, int reps, bool split) {
         checksum += force ? std::abs(st[6]) + std::abs(st[7]) + std::abs(st[8]) : st[0] + st[1] + st[2];
     }
     std::printf("%s,%s,%zu,%d,%d,%.6e,%.6e,%.4f,%.4f,%.4f,%zu,%.12e\n", L::name,
-                force ? "force" : "integrate", n, reps, split ? 1 : 0, best, median,
+                force ? "force" : "integrate", n, reps, (!aos && split) ? 1 : 0, best, median,
                 work / best * 1e-9, useful / best * 1e-9, layout / best * 1e-9,
                 s.memory_bytes(), checksum);
+    return 0;
 }
 
 // Whole decimal number with nothing after it, or false.
@@ -77,7 +84,7 @@ int main(int argc, char** argv) {
         const bool has_value = i + 1 < argc;
         if (arg == "--header") {
             std::puts("layout,kernel,n,reps,split,best_s,median_s,g_work_per_s,useful_gb_s,"
-                      "layout_gb_s,resident_bytes,checksum");
+                      "modeled_layout_gb_s,resident_bytes,checksum");
             return 0;
         }
         if (arg == "--split") split = true;
@@ -90,9 +97,8 @@ int main(int argc, char** argv) {
     if (kernel != "force" && kernel != "integrate") return usage("Unknown kernel");
     if (n == 0 || reps < 1) return usage("--n and --reps must be positive");
     const bool force = kernel == "force";
-    if (layout == "aos") run<dos::ParticlesAoS>(force, n, reps, split);
-    else if (layout == "soa") run<dos::ParticlesSoA>(force, n, reps, split);
-    else if (layout == "aosoa") run<dos::ParticlesAoSoA<>>(force, n, reps, split);
-    else return usage("Unknown layout");
-    return 0;
+    if (layout == "aos") return run<dos::ParticlesAoS>(force, n, reps, split);
+    else if (layout == "soa") return run<dos::ParticlesSoA>(force, n, reps, split);
+    else if (layout == "aosoa") return run<dos::ParticlesAoSoA<>>(force, n, reps, split);
+    return usage("Unknown layout");
 }
