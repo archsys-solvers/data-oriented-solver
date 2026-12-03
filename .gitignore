@@ -25,6 +25,7 @@ Makefile
 *.dylib
 *.exe
 solver_benchmark
+nbody_benchmark
 regression_tests
 
 # ============================================================================

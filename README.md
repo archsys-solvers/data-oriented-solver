@@ -23,12 +23,12 @@ Select a badge to open its workflow runs. The badges show the status of `Master`
 
 | Workflow status | What it checks |
 | --- | --- |
-| [![Build and CTest](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/ci.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/ci.yml?query=branch%3AMaster) | 36 required cases across 5 build configurations. |
+| [![Build and CTest](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/ci.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/ci.yml?query=branch%3AMaster) | 37 required cases across 5 build configurations. |
 | [![Sanitizers](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sanitizers.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sanitizers.yml?query=branch%3AMaster) | Address and undefined behavior checks with Ubuntu Clang. |
 | [![C++17 public API](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/public-api.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/public-api.yml?query=branch%3AMaster) | Each public header compiles on its own. A separate CMake application links the solver and runs a Jacobi step. |
-| [![Benchmark smoke checks](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/benchmarks.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/benchmarks.yml?query=branch%3AMaster) | A quick run writes 4 result tables and a hardware profile. |
+| [![Benchmark smoke checks](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/benchmarks.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/benchmarks.yml?query=branch%3AMaster) | A quick run writes 4 result tables and a hardware profile, and the n-body benchmark runs each layout and kernel once. |
 | [![Documentation](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/docs.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/docs.yml?query=branch%3AMaster) | Builds the documentation with Zensical and deploys it to GitHub Pages. |
-| [![SonarCloud Code Analysis](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sonarcloud.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sonarcloud.yml?query=branch%3AMaster) | Runs 36 CTest cases and sends GCC coverage and C++ analysis to the quality gate on trusted builds. |
+| [![SonarCloud Code Analysis](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sonarcloud.yml/badge.svg?branch=Master)](https://github.com/archsys-solvers/data-oriented-solver/actions/workflows/sonarcloud.yml?query=branch%3AMaster) | Runs 37 CTest cases and sends GCC coverage and C++ analysis to the quality gate on trusted builds. |
 
 ## Key Features
 

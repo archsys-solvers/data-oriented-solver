@@ -62,6 +62,18 @@ jobs:
         working-directory: build/sonar
         run: ./solver_benchmark --suite grid --quick
 
+      - name: Exercise the instrumented n-body kernels
+        working-directory: build/sonar
+        run: |
+          set -euo pipefail
+          ./nbody_benchmark --header > /dev/null
+          for layout in aos soa aosoa; do
+            for kernel in force integrate; do
+              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 64 --reps 1 > /dev/null
+              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 61 --reps 1 --split > /dev/null
+            done
+          done
+
       - name: Generate C++ line and branch coverage
         run: |
           python3 -m venv "$RUNNER_TEMP/gcovr"

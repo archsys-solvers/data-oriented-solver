@@ -73,3 +73,25 @@ solver.advection_diffusion_step(0.001, 100.0, 0.01);
 ## Numerical Equivalence Guarantees
 
 All layout solver variants (`JacobiAoS`, `JacobiSoA`, and `JacobiAoSoA`) are verified by the `jacobi_2d` unit test across multiple grid resolutions to guarantee identical floating-point results within an absolute tolerance of $10^{-12}$.
+
+## N-Body Gravity and Integration
+
+`dos/solvers/nbody.hpp` applies two kernels to the particle layouts of `dos/layout/particle_layouts.hpp`: `ParticlesAoS`, `ParticlesSoA` and `ParticlesAoSoA<W>`. A particle holds 14 doubles (112 B, the size of `AoSCell`): the hot fields $x, y, z, v_x, v_y, v_z, m, a_x, a_y, a_z$ and 4 cold fields that no kernel reads.
+
+`GravityForce` computes all-pairs gravity with Plummer softening $\varepsilon^2$ (finite and positive, default $10^{-3}$, $G = 1$):
+
+$$
+\mathbf{a}_i = \sum_{j} \frac{m_j \, (\mathbf{x}_j - \mathbf{x}_i)}{\left(\lVert \mathbf{x}_j - \mathbf{x}_i \rVert^2 + \varepsilon^2\right)^{3/2}}
+$$
+
+`SymplecticEuler` then updates $\mathbf{v} \mathrel{+}= \mathbf{a}\,\Delta t$ and $\mathbf{x} \mathrel{+}= \mathbf{v}\,\Delta t$.
+
+```cpp
+#include <dos/solvers/nbody.hpp>
+
+dos::ParticlesSoA particles(8192, /*split=*/true); // no cold arrays
+dos::GravityForce{}(particles);                   // O(N^2), reads x y z m
+dos::SymplecticEuler{}(particles, 1e-3);          // O(N), 9 reads and 6 writes per particle
+```
+
+The force sums vectorize only when the compiler may reorder them; the `dos_nbody_math` CMake target adds `-fno-math-errno -fassociative-math -fno-signed-zeros -fno-trapping-math` for GCC and Clang, without the rest of `-ffast-math`.

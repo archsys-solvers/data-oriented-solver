@@ -68,6 +68,17 @@ jobs:
           done
           python3 -c 'import json; assert json.load(open("platform_profile.json"))["cpu_arch"]'
 
+      - name: Run the n-body benchmark once per layout and kernel
+        run: |
+          set -euo pipefail
+          cmake --build build --target nbody_benchmark --parallel
+          for layout in aos soa aosoa; do
+            for kernel in force integrate; do
+              ./build/nbody_benchmark --layout "$layout" --kernel "$kernel" --n 1000 --reps 2 \
+                | grep -q "^$layout,$kernel,1000,"
+            done
+          done
+
       - name: Write benchmark summary
         run: |
-          echo "Quick run completed with 4 result tables and 1 hardware profile." >> "$GITHUB_STEP_SUMMARY"
+          echo "Quick run completed with 4 result tables and 1 hardware profile; the n-body benchmark ran each of its 3 layouts and 2 kernels." >> "$GITHUB_STEP_SUMMARY"

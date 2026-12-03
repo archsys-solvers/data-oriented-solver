@@ -52,6 +52,16 @@ add_executable(solver_benchmark
     src/benchmark/multicore_sweep.cpp)
 target_link_libraries(solver_benchmark PRIVATE dos::solvers dos::dsl dos::hardware dos_options)
 
+# The n-body force sums vectorize only if the compiler may reorder them. These
+# flags allow it without -ffast-math: inf, nan and sqrt keep their IEEE meaning.
+add_library(dos_nbody_math INTERFACE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    target_compile_options(dos_nbody_math INTERFACE
+        -fno-math-errno -fassociative-math -fno-signed-zeros -fno-trapping-math)
+endif()
+add_executable(nbody_benchmark src/benchmark/nbody_main.cpp)
+target_link_libraries(nbody_benchmark PRIVATE dos::solvers dos_options dos_nbody_math)
+
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
