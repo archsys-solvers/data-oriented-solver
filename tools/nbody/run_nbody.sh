@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # N-body layout sweep on Linux: build, test, timings, perf stat, cachegrind and
-# heapline. Writes CSV files in $OUT_DIR (default: nbody_results/local).
+# heapline. Writes results and build details in $OUT_DIR (default: nbody_results/local).
 #
 #   tools/nbody/run_nbody.sh            full run
 #   QUICK=1 tools/nbody/run_nbody.sh    short sweep (smoke test)
@@ -25,16 +25,24 @@ mkdir -p "$OUT"
 pin() { if [[ -n "$PIN_CPU" ]] && command -v taskset >/dev/null; then taskset -c "$PIN_CPU" "$@"; else "$@"; fi; }
 
 echo "== build"
-cmake -S "$ROOT" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake -S "$ROOT" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 cmake --build "$BUILD" --target nbody_benchmark test_nbody -j >/dev/null
 ctest --test-dir "$BUILD" -R '^nbody$' --output-on-failure | tail -3
 BENCH="$BUILD/nbody_benchmark"
+
+if [[ -f "$BUILD/compile_commands.json" ]]; then
+  cp "$BUILD/compile_commands.json" "$OUT/nbody_compile_commands.json"
+else
+  rm -f "$OUT/nbody_compile_commands.json"
+  echo "Compiler command export unavailable with this CMake generator." >&2
+fi
 
 echo "== machine"
 {
   echo "date: $(date -Iseconds)"
   echo "kernel: $(uname -sr)"
-  echo "commit: $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet || echo ' (modified)')"
+  echo "commit: $(git -C "$ROOT" rev-parse HEAD)$(git -C "$ROOT" diff --quiet HEAD -- || echo ' (modified)')"
   echo "compiler: $(grep -m1 CMAKE_CXX_COMPILER: "$BUILD/CMakeCache.txt" | cut -d= -f2) $(grep -m1 CMAKE_CXX_COMPILER_VERSION "$BUILD/CMakeFiles/"*/CMakeCXXCompiler.cmake 2>/dev/null | grep -o '"[^"]*"')"
   lscpu | grep -E "Model name|^CPU\(s\)|L1d|L2|L3"
   echo "pinned cpu: ${PIN_CPU:-none}"

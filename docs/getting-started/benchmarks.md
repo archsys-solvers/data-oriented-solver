@@ -94,6 +94,8 @@ This ensures full reproducibility when sharing or comparing benchmark data acros
 
 `--split` leaves out the cold fields of the SoA and AoSoA layouts. [`tools/nbody/run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/run_nbody.sh) runs the sweep on Linux, with `perf stat`, cachegrind and an optional heap tracer when they are installed, and writes CSV files to `nbody_results/local/`.
 
+When comparing two machines, use a fresh output directory under `nbody_results/local/` for each run. Keep `machine.txt` with the CSV files to record the full source commit. With Makefiles or Ninja, the script also saves `nbody_compile_commands.json`. The entry for `nbody_main.cpp` gives the exact compiler command, including flags such as `-march=native` and the n-body target's floating-point options.
+
 ### Apple M1 measurements
 
 These plots use a single thread on an Apple M1 with AppleClang 21.0.0 and the CMake Release build. Each point uses one warm-up call followed by seven timed calls in one process. All three layouts retain their cold fields, and AoSoA uses eight lanes per tile. The layout run order rotates at each size.

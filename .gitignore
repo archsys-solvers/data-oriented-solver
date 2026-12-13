@@ -61,6 +61,9 @@ missfont.log
 # Python documentation hooks
 __pycache__/
 
+# Local n-body measurements and build details
+/nbody_results/local/
+
 # Generated documentation
 /site/
 /docs/assets/fig*.png
