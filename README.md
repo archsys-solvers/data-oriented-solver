@@ -91,9 +91,14 @@ See the [CI guide](.github/CI.md) for the compiler matrix, sanitizer commands an
 
 ### Run Benchmarks
 
+Run the quick benchmark in `build/results` so it does not overwrite the sample CSVs in the repo root.
+
 ```bash
-./build/solver_benchmark
+mkdir -p build/results
+(cd build/results && ../solver_benchmark --quick)
 ```
+
+See the [benchmark guide](docs/getting-started/benchmarks.md) for full runs and the n-body benchmark.
 
 ---
 
