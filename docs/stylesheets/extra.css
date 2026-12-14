@@ -1,12 +1,19 @@
 /* ============================================================================
    Data-Oriented Solver - Clean Modern Documentation Design System
    Typography: Plus Jakarta Sans + JetBrains Mono
-   Theme: Flat Modern Slate with Electric Sky Accents (Zero Heavy Shadows)
+   Zensical Light Chrome (GPU Cluster Lab style) + Original Flat Solver Layout
    ============================================================================ */
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
 
 :root,
 html {
   color-scheme: only light;
+  scrollbar-gutter: stable;
 }
 
 [data-md-component="palette"] {
@@ -18,16 +25,24 @@ html {
 [data-md-color-scheme="slate"] {
   color-scheme: only light;
   --md-default-bg-color: #ffffff;
+  --md-default-bg-color--light: rgba(255, 255, 255, 0.90);
+  --md-default-bg-color--lighter: rgba(248, 250, 252, 0.78);
   --md-default-fg-color: #0f172a;
   --md-default-fg-color--light: #475569;
   --md-default-fg-color--lighter: #64748b;
+  --md-default-fg-color--lightest: rgba(15, 23, 42, 0.08);
   --md-code-bg-color: #f8fafc;
   --md-code-fg-color: #0f172a;
-  --md-primary-fg-color: #0f2b48;
-  --md-primary-fg-color--light: #1b4965;
-  --md-primary-fg-color--dark: #0a1c2e;
-  --md-accent-fg-color: #0284c7;
-  --md-accent-fg-color--transparent: rgba(2, 132, 199, 0.08);
+  --md-primary-fg-color: #ffffff;
+  --md-primary-fg-color--light: #f8fafc;
+  --md-primary-fg-color--dark: #e2e8f0;
+  --md-primary-bg-color: #0f172a;
+  --md-primary-bg-color--light: #475569;
+  --md-accent-fg-color: #0369a1;
+  --md-accent-fg-color--transparent: rgba(3, 105, 161, 0.08);
+  --md-typeset-a-color: #0369a1;
+  --md-footer-bg-color: #f8fafc;
+  --md-footer-bg-color--dark: #f1f5f9;
 
   --dos-surface: #ffffff;
   --dos-surface-subtle: #f8fafc;
@@ -37,16 +52,31 @@ html {
   --dos-text-main: #0f172a;
   --dos-text-muted: #64748b;
 
-  /* Flat, clean cards: NO big fuzzy drop shadows */
   --dos-card-shadow: none;
   --dos-card-hover-shadow: none;
 
   --dos-badge-hot-bg: rgba(239, 68, 68, 0.08);
   --dos-badge-hot-text: #dc2626;
   --dos-badge-cold-bg: rgba(14, 165, 233, 0.08);
-  --dos-badge-cold-text: #0284c7;
+  --dos-badge-cold-text: #0369a1;
   --dos-badge-perf-bg: rgba(16, 185, 129, 0.08);
   --dos-badge-perf-text: #059669;
+
+  --g-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Reading Progress Hairline */
+.g-readbar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 2px;
+  background: var(--md-accent-fg-color);
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 60;
+  pointer-events: none;
+  will-change: transform;
 }
 
 /* Typography refinements - compact, readable, refined */
@@ -93,20 +123,91 @@ html {
   line-height: 1.58;
 }
 
-/* Header & Tabs */
-.md-header {
-  box-shadow: none !important;
-  border-bottom: 1px solid var(--dos-border);
-}
-
+/* Zensical Frosted Light Header & Tabs (matching GPU Cluster Lab) */
+.md-header,
 .md-tabs {
+  box-shadow: none !important;
   border-bottom: 1px solid var(--dos-border);
 }
 
 .md-tabs__link {
   font-weight: 600;
-  font-size: 0.74rem;
-  letter-spacing: 0.01em;
+  font-size: 0.73rem;
+  letter-spacing: 0.005em;
+  color: #475569;
+  transition: opacity 150ms var(--g-ease), color 150ms var(--g-ease);
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--md-accent-fg-color);
+}
+
+.md-nav__link {
+  font-size: 0.72rem;
+}
+
+/* Top Navbar Buy Me a Coffee Button */
+.g-nav-sponsor {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline: 14px 0;
+  border-radius: 0.42rem;
+  line-height: 0;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(95, 127, 255, 0.28);
+  transition: transform 150ms var(--g-ease), box-shadow 150ms var(--g-ease), filter 150ms var(--g-ease);
+}
+
+.g-nav-sponsor img {
+  display: block;
+  block-size: 1.4rem;
+  inline-size: auto;
+  border-radius: 0.42rem;
+}
+
+.g-nav-sponsor:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.95);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.10), 0 7px 16px -4px rgba(95, 127, 255, 0.36);
+}
+
+.g-nav-sponsor:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.g-nav-sponsor:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+@media screen and (max-width: 48em) {
+  .g-nav-sponsor {
+    margin-inline: 0.35rem 0;
+  }
+}
+
+@media screen and (max-width: 34em) {
+  .g-nav-sponsor {
+    display: none;
+  }
+}
+
+/* Compact Buy Me a Coffee Corner Button (popup left native) */
+#bmc-wbtn {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+#bmc-wbtn img {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+#bmc-wbtn:focus-visible {
+  outline: 2px solid var(--dos-text-main) !important;
+  outline-offset: 3px !important;
 }
 
 /* Modern Flat Hero Section - Centered, Clean */
@@ -251,6 +352,7 @@ html {
   letter-spacing: -0.02em;
   color: var(--md-accent-fg-color);
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .dos-metric-label {
@@ -291,7 +393,7 @@ html {
 }
 
 .dos-overview-figure-caption a {
-  color: #0284c7;
+  color: var(--md-accent-fg-color);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -385,28 +487,33 @@ html {
   line-height: 1.6;
 }
 
-/* Centered Global Visitors Map (Aligned with Figure Width) */
+/* Centered Global Visitors Map (Isolated Iframe + Clean Blend) */
 .dos-map-container {
   max-width: 860px;
-  margin: 1.7rem auto 1rem auto;
+  margin: 1.7rem auto 1.2rem auto;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--dos-border);
   text-align: center;
 }
 
 .dos-map-container .dos-section-header {
   text-align: center;
-  margin: 0 0 0.65rem 0;
+  margin: 0 0 0.75rem 0;
 }
 
 .dos-map-frame {
-  background: #ffffff;
-  border: 1px solid var(--dos-border);
-  border-radius: 0.55rem;
-  padding: 0.85rem 1rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
-  min-height: 140px;
+  max-width: 38rem;
+  margin: 0 auto;
+  background: transparent;
+  mix-blend-mode: multiply;
+}
+
+.dos-visitors-frame {
+  display: block;
+  width: 100%;
+  height: 18rem;
+  border: 0;
+  background: transparent;
 }
 
 /* Centered Section Header for Overview */
@@ -454,7 +561,7 @@ html {
 }
 
 .dos-figure-caption a {
-  color: #0284c7;
+  color: var(--md-accent-fg-color);
   font-weight: 600;
 }
 
@@ -513,4 +620,10 @@ html {
 .md-typeset .tabbed-labels {
   border-bottom: 1px solid var(--dos-border);
   background: var(--dos-surface-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-readbar {
+    display: none;
+  }
 }

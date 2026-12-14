@@ -36,15 +36,13 @@ hide:
     <div class="dos-metric-label">Heap Traffic Avoided</div>
   </div>
   <div class="dos-metric-card">
-    <div class="dos-metric-value">36 / 36</div>
+    <div class="dos-metric-value">37 / 37</div>
     <div class="dos-metric-label">Automated Tests Passing</div>
   </div>
 </div>
 
 <div class="dos-overview-figure-frame">
-  <a href="assets/fig7_multi_arch_comparison.pdf">
-    <img src="assets/fig7_multi_arch_comparison.png" alt="Multi-Architecture Benchmark Scaling: (a) Stencil speedup, (b) eDSL fusion, (c) AVX-512 factor decomposition" />
-  </a>
+  <img src="assets/fig7_multi_arch_comparison.png" alt="Multi-Architecture Benchmark Scaling: (a) Stencil speedup, (b) eDSL fusion, (c) AVX-512 factor decomposition" />
   <div class="dos-overview-figure-caption">
     <strong>Benchmark Scaling:</strong> (a) Stencil speedup on Apple M1 &amp; Intel Xeon; (b) eDSL fusion avoiding 224 MiB heap traffic; (c) AVX-512 vector factor.
     <a href="assets/fig7_multi_arch_comparison.pdf">Open vector PDF &rarr;</a>
@@ -101,6 +99,6 @@ ctest --test-dir build --output-on-failure
     <div class="dos-section-sub">Visitor activity across multi-architecture computing research hubs &middot; <a href="https://mapmyvisitors.com/web/1c9kq" target="_blank" rel="noopener" style="color: var(--md-accent-fg-color); font-weight: 600;">View live stats &rarr;</a></div>
   </div>
   <div class="dos-map-frame">
-    <script type='text/javascript' id='mapmyvisitors' src='https://mapmyvisitors.com/map.js?cl=6a7bb5&w=a&t=tt&d=DgbseS68tbhFmnePsrKjWwI4qLL6DWkohB75KvmvBLo&co=ffffff&cmo=3acc3a&cmn=ff5353&ct=3b7c1a'></script>
+    <iframe class="dos-visitors-frame" title="Global Visitors Map" loading="lazy" scrolling="no" src="assets/visitor-map.html"></iframe>
   </div>
 </div>
