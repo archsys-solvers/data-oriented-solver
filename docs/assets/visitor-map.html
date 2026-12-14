@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visitor Map</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      overflow: hidden;
+      text-align: center;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #map-wrap {
+      width: 100%;
+      margin: 0 auto;
+    }
+    #map-wrap > * {
+      max-width: 100% !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="map-wrap">
+    <script type="text/javascript" id="mapmyvisitors" src="https://mapmyvisitors.com/map.js?cl=080808&amp;w=a&amp;t=tt&amp;d=DgbseS68tbhFmnePsrKjWwI4qLL6DWkohB75KvmvBLo&amp;co=ffffff&amp;cmo=3acc3a&amp;cmn=ff5353&amp;ct=2170e0"></script>
+  </div>
+  <script>
+    (function () {
+      var wrap = document.getElementById("map-wrap");
+      function sendHeight() {
+        var h = Math.ceil(Math.max(wrap.scrollHeight, document.body.scrollHeight));
+        if (h > 40 && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "dos-visitor-map-height", height: h }, window.location.origin);
+        }
+      }
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(sendHeight).observe(wrap);
+      }
+      window.addEventListener("load", sendHeight);
+      setTimeout(sendHeight, 1200);
+      setTimeout(sendHeight, 3000);
+    })();
+  </script>
+</body>
+</html>

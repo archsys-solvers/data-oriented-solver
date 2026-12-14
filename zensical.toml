@@ -9,6 +9,7 @@ copyright = "Copyright &copy; 2026 Ahmed EZ-ZOUINE &middot; MIT License"
 
 extra_css = ["stylesheets/extra.css"]
 extra_javascript = [
+  "javascripts/solver-ui.js",
   "javascripts/mathjax.js",
   "https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js",
 ]
@@ -60,7 +61,6 @@ features = [
   "content.tooltips",
   "navigation.expand",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
   "navigation.path",
@@ -80,12 +80,18 @@ code = "JetBrains Mono"
 
 [[project.theme.palette]]
 scheme = "default"
-primary = "indigo"
-accent = "indigo"
+primary = "custom"
+accent = "custom"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
 link = "https://github.com/archsys-solvers/data-oriented-solver"
+name = "GitHub repository"
+
+[[project.extra.social]]
+icon = "simple/buymeacoffee"
+link = "https://buymeacoffee.com/ahmed.ezzouine"
+name = "Sponsor on Buy Me a Coffee"
 
 [project.markdown_extensions]
 abbr = {}
@@ -94,6 +100,7 @@ attr_list = {}
 def_list = {}
 footnotes = {}
 md_in_html = {}
+tables = {}
 toc.permalink = true
 pymdownx.arithmatex.generic = true
 pymdownx.betterem = {}
@@ -114,3 +121,4 @@ pymdownx.tabbed.alternate_style = true
 pymdownx.tabbed.combine_header_slug = true
 pymdownx.tasklist.custom_checkbox = true
 pymdownx.tilde = {}
+"zensical.extensions.glightbox" = {}
