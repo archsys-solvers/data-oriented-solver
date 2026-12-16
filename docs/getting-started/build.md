@@ -25,13 +25,13 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
     git clone https://github.com/archsys-solvers/data-oriented-solver.git
     cd data-oriented-solver
 
-    # 2. Configure Release build (-O3 -march=native enabled by default)
+    # 2. Configure Release build (native CPU flags depend on platform)
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
     # 3. Compile across all CPU cores
     cmake --build build --parallel
 
-    # 4. Verify test suite (all 36 tests)
+    # 4. Verify test suite (all 37 tests)
     ctest --test-dir build --output-on-failure
     ```
 
@@ -58,11 +58,27 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
     ctest --test-dir build --output-on-failure
     ```
 
-!!! tip "Native SIMD Vectorization"
-    On Linux and macOS, CMake automatically enables `-O3 -march=native` in Release mode so compilers can generate 512-bit AVX-512 (on Xeon) or 128-bit NEON (on Apple Silicon) vector instructions. To build generic, portable binaries across machines without native host flags, configure with:
-    ```bash
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
-    ```
+## CPU flags by platform
+
+CMake enables `ENABLE_NATIVE_SIMD` by default. The extra compiler flag depends on the target and toolchain.
+
+| Target | Compiler | Extra flag |
+| --- | --- | --- |
+| x86-64 | GCC or Clang | `-march=native` |
+| x86-64 | MSVC | `/arch:AVX2` |
+| ARM64 on Linux | GCC or Clang | `-mcpu=native` |
+| Apple Silicon | AppleClang | None |
+| ARM64 on Windows | MSVC | None |
+
+On Apple Silicon, AppleClang 21 uses `-O3 -std=c++17` in Release builds. On Windows x64, the default MSVC build targets AVX2.
+
+To test without these extra flags, use a separate build directory so you can compare both builds.
+
+```bash
+cmake -S . -B build-portable -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
+cmake --build build-portable --config Release --parallel
+ctest --test-dir build-portable -C Release --output-on-failure
+```
 
 ## Minimal 2D Jacobi Example
 
