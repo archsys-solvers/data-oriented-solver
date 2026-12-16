@@ -25,13 +25,13 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
     git clone https://github.com/archsys-solvers/data-oriented-solver.git
     cd data-oriented-solver
 
-    # 2. Configure Release build (-O3 -march=native enabled by default)
+    # 2. Configure Release build (native CPU flags depend on platform)
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
     # 3. Compile across all CPU cores
     cmake --build build --parallel
 
-    # 4. Verify test suite (all 36 tests)
+    # 4. Verify test suite (all 37 tests)
     ctest --test-dir build --output-on-failure
     ```
 
@@ -59,7 +59,7 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
     ```
 
 !!! tip "Native SIMD Vectorization"
-    On Linux and macOS, CMake automatically enables `-O3 -march=native` in Release mode so compilers can generate 512-bit AVX-512 (on Xeon) or 128-bit NEON (on Apple Silicon) vector instructions. To build generic, portable binaries across machines without native host flags, configure with:
+    Release builds use the compiler's optimization flags (for example, `-O3` with AppleClang). With `ENABLE_NATIVE_SIMD=ON` (the default), CMake adds `-march=native` on x86-64 with GCC or Clang, `-mcpu=native` on non-Apple ARM64, and `/arch:AVX2` on x86-64 with MSVC. On Apple Silicon, it adds no native CPU flag; AppleClang 21 Release builds use `-O3 -std=c++17` without `-march=native`. To disable these extra native CPU flags for a more portable build, configure with:
     ```bash
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
     ```
