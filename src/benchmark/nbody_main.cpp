@@ -82,6 +82,11 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         const bool has_value = i + 1 < argc;
+        if (arg == "--help") {
+            std::puts("nbody_benchmark --layout aos|soa|aosoa --kernel force|integrate --n N"
+                      " [--reps R] [--split] [--header]");
+            return 0;
+        }
         if (arg == "--header") {
             std::puts("layout,kernel,n,reps,split,best_s,median_s,g_work_per_s,useful_gb_s,"
                       "modeled_layout_gb_s,resident_bytes,checksum");
