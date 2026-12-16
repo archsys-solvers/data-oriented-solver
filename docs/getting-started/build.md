@@ -58,11 +58,27 @@ The solver is written in standard **C++17** and requires only **CMake 3.20+** an
     ctest --test-dir build --output-on-failure
     ```
 
-!!! tip "Native SIMD Vectorization"
-    Release builds use the compiler's optimization flags (for example, `-O3` with AppleClang). With `ENABLE_NATIVE_SIMD=ON` (the default), CMake adds `-march=native` on x86-64 with GCC or Clang, `-mcpu=native` on non-Apple ARM64, and `/arch:AVX2` on x86-64 with MSVC. On Apple Silicon, it adds no native CPU flag; AppleClang 21 Release builds use `-O3 -std=c++17` without `-march=native`. To disable these extra native CPU flags for a more portable build, configure with:
-    ```bash
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
-    ```
+## CPU flags by platform
+
+CMake enables `ENABLE_NATIVE_SIMD` by default. The extra compiler flag depends on the target and toolchain.
+
+| Target | Compiler | Extra flag |
+| --- | --- | --- |
+| x86-64 | GCC or Clang | `-march=native` |
+| x86-64 | MSVC | `/arch:AVX2` |
+| ARM64 on Linux | GCC or Clang | `-mcpu=native` |
+| Apple Silicon | AppleClang | None |
+| ARM64 on Windows | MSVC | None |
+
+On Apple Silicon, AppleClang 21 uses `-O3 -std=c++17` in Release builds. On Windows x64, the default MSVC build targets AVX2.
+
+To test without these extra flags, use a separate build directory so you can compare both builds.
+
+```bash
+cmake -S . -B build-portable -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
+cmake --build build-portable --config Release --parallel
+ctest --test-dir build-portable -C Release --output-on-failure
+```
 
 ## Minimal 2D Jacobi Example
 
