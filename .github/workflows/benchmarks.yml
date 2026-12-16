@@ -68,10 +68,21 @@ jobs:
           done
           python3 -c 'import json; assert json.load(open("platform_profile.json"))["cpu_arch"]'
 
-      - name: Run the n-body benchmark once per layout and kernel
+      - name: Build the n-body benchmark and check its help output
         run: |
           set -euo pipefail
           cmake --build build --target nbody_benchmark --parallel
+          ./build/nbody_benchmark --help > build/nbody-help.txt
+          for option in --layout --kernel --n --reps --split --header; do
+            grep -Fw -- "$option" build/nbody-help.txt > /dev/null || {
+              echo "Missing $option in nbody_benchmark --help"
+              exit 1
+            }
+          done
+
+      - name: Run the n-body benchmark once per layout and kernel
+        run: |
+          set -euo pipefail
           for layout in aos soa aosoa; do
             for kernel in force integrate; do
               ./build/nbody_benchmark --layout "$layout" --kernel "$kernel" --n 1000 --reps 2 \
