@@ -28,14 +28,43 @@ jobs:
             os: macos-latest
             cxx: clang++
             vec_flag: "-Rpass=loop-vectorize"
+            cpu_arch: ARM64 (AArch64)
+          - name: macOS x86_64, AppleClang
+            os: macos-15-intel
+            cxx: clang++
+            vec_flag: "-Rpass=loop-vectorize"
+            cpu_arch: x86_64 (AMD64)
           - name: Ubuntu x86_64, GCC
             os: ubuntu-latest
             cxx: g++
             vec_flag: "-fopt-info-vec-optimized"
+            cpu_arch: x86_64 (AMD64)
           - name: Ubuntu x86_64, Clang
             os: ubuntu-latest
             cxx: clang++
             vec_flag: "-Rpass=loop-vectorize"
+            cpu_arch: x86_64 (AMD64)
+          - name: Ubuntu ARM64, GCC
+            os: ubuntu-24.04-arm
+            cxx: g++
+            vec_flag: "-fopt-info-vec-optimized"
+            cpu_arch: ARM64 (AArch64)
+          - name: Windows x64, MSVC
+            os: windows-latest
+            vs_platform: x64
+            cpu_arch: x86_64 (AMD64)
+          - name: Windows ARM64, MSVC
+            os: windows-11-arm
+            vs_platform: ARM64
+            cpu_arch: ARM64 (AArch64)
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      # Multi-config generators (Visual Studio) put the executables in build/Release.
+      BIN: ${{ matrix.vs_platform && 'build/Release' || 'build' }}
 
     steps:
       - name: Check out source
@@ -43,22 +72,28 @@ jobs:
 
       - name: Configure optimized C++17 build
         run: |
-          cmake -B build -S . \
-            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="${{ matrix.vec_flag }}"
+          set -euo pipefail
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            cmake -B build -S . -A ${{ matrix.vs_platform }}
+          else
+            cmake -B build -S . \
+              -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_CXX_FLAGS="${{ matrix.vec_flag }}"
+          fi
 
       - name: Build benchmark and capture local diagnostics
-        run: cmake --build build --target solver_benchmark --parallel > build/compiler-diagnostics.log 2>&1
+        run: cmake --build build --config Release --target solver_benchmark --parallel > build/compiler-diagnostics.log 2>&1
 
       - name: Run quick benchmark smoke checks
         run: |
           set -euo pipefail
+          bench="$PWD/$BIN/solver_benchmark"
           cd build
           if [[ "${{ runner.os }}" == "macOS" && -f ../tools/benchmark_macos.sh ]]; then
-            sh ../tools/benchmark_macos.sh ./solver_benchmark --quick > benchmark-smoke.log 2>&1
+            sh ../tools/benchmark_macos.sh "$bench" --quick > benchmark-smoke.log 2>&1
           else
-            ./solver_benchmark --quick > benchmark-smoke.log 2>&1
+            "$bench" --quick > benchmark-smoke.log 2>&1
           fi
           for table in benchmark_results.csv jacobi_2d.csv dsl_benchmark.csv multicore_benchmark.csv; do
             if ! awk 'END {exit (NR < 2)}' "$table"; then
@@ -66,13 +101,13 @@ jobs:
               exit 1
             fi
           done
-          python3 -c 'import json; assert json.load(open("platform_profile.json"))["cpu_arch"]'
+          python -c 'import json, sys; arch = json.load(open("platform_profile.json"))["cpu_arch"]; print("cpu_arch:", arch); sys.exit(arch != sys.argv[1])' "${{ matrix.cpu_arch }}"
 
       - name: Build the n-body benchmark and check its help output
         run: |
           set -euo pipefail
-          cmake --build build --target nbody_benchmark --parallel
-          ./build/nbody_benchmark --help > build/nbody-help.txt
+          cmake --build build --config Release --target nbody_benchmark --parallel
+          "$BIN/nbody_benchmark" --help > build/nbody-help.txt
           for option in --layout --kernel --n --reps --split --header; do
             grep -Fw -- "$option" build/nbody-help.txt > /dev/null || {
               echo "Missing $option in nbody_benchmark --help"
@@ -85,11 +120,11 @@ jobs:
           set -euo pipefail
           for layout in aos soa aosoa; do
             for kernel in force integrate; do
-              ./build/nbody_benchmark --layout "$layout" --kernel "$kernel" --n 1000 --reps 2 \
-                | grep -q "^$layout,$kernel,1000,"
+              "$BIN/nbody_benchmark" --layout "$layout" --kernel "$kernel" --n 1000 --reps 2 \
+                | tr -d '\r' | grep -q "^$layout,$kernel,1000,"
             done
           done
 
       - name: Write benchmark summary
         run: |
-          echo "Quick run completed with 4 result tables and 1 hardware profile; the n-body benchmark ran each of its 3 layouts and 2 kernels." >> "$GITHUB_STEP_SUMMARY"
+          echo "Quick run on ${{ matrix.cpu_arch }} completed with 4 result tables and 1 hardware profile; the n-body benchmark ran each of its 3 layouts and 2 kernels." >> "$GITHUB_STEP_SUMMARY"
