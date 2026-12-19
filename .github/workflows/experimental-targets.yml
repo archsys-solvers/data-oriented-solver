@@ -1,0 +1,89 @@
+name: Experimental Linux targets
+
+on:
+  push:
+    branches: [Master, main]
+  pull_request:
+    branches: [Master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cross:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # These targets are new: a failure is reported but does not fail the run.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux RV64GC, GCC cross, qemu
+            toolchain: linux-riscv64
+            packages: g++-riscv64-linux-gnu
+            arch: riscv64
+            extra_flags: ""
+          - name: Linux ppc64le, GCC cross, qemu
+            toolchain: linux-powerpc64le
+            packages: g++-powerpc64le-linux-gnu
+            arch: ppc64le
+            extra_flags: ""
+          - name: Linux i686, GCC cross, qemu
+            toolchain: linux-i686
+            packages: g++-i686-linux-gnu
+            arch: x86
+            # The i386 ABI aligns double to 4 bytes inside a struct, which makes
+            # AoSCell 92 B and ColdCellMetadata 28 B. -malign-double restores
+            # the 8-byte alignment of the 112 B and 32 B records.
+            extra_flags: "-malign-double"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install the cross compiler and qemu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ${{ matrix.packages }} qemu-user
+
+      - name: Configure portable C++17 build
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/${{ matrix.toolchain }}.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_NATIVE_SIMD=OFF \
+            -DCMAKE_CXX_FLAGS="${{ matrix.extra_flags }}"
+
+      - name: Build all targets
+        run: cmake --build build --parallel
+
+      - name: Check the target architecture
+        run: python .github/scripts/check_binary_arch.py build ${{ matrix.arch }} regression_tests test_units test_layouts test_nbody solver_benchmark nbody_benchmark
+
+      - name: Run CTest under qemu
+        id: ctest
+        run: ctest --test-dir build --output-on-failure --output-junit ctest-results.xml
+
+      - name: Verify required test results
+        if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
+        run: python .github/scripts/check_ctest_report.py build/ctest-results.xml
+
+      - name: Record compiler, target and emulator
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Build"
+            echo
+            echo "- Compiler: $(grep -m1 '^CMAKE_CXX_COMPILER:' build/CMakeCache.txt | cut -d= -f2) $(grep -m1 CMAKE_CXX_COMPILER_VERSION build/CMakeFiles/*/CMakeCXXCompiler.cmake | grep -o '"[^"]*"')"
+            echo "- Target: $(grep -m1 '^CMAKE_CXX_COMPILER:' build/CMakeCache.txt | cut -d= -f2 | xargs -I{} {} -dumpmachine)"
+            echo "- Extra flags: \`${{ matrix.extra_flags || 'none' }}\`"
+            echo "- Run with: $(grep -m1 CMAKE_CROSSCOMPILING_EMULATOR cmake/toolchains/${{ matrix.toolchain }}.cmake | sed 's/.*EMULATOR //; s/)$//'), $(qemu-${{ matrix.arch == 'x86' && 'i386' || matrix.arch }} --version | head -1)"
+            echo "- The 112 B AoSCell and 32 B ColdCellMetadata static_assert checks hold when the build succeeds."
+          } >> "$GITHUB_STEP_SUMMARY"
