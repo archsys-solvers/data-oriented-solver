@@ -109,3 +109,31 @@ The gravity plot divides $N^2$ pair evaluations, including self terms, by the me
 The integration plot divides $120N$ useful bytes (nine double reads and six writes per particle) by the median time. At 1,048,576 particles, AoSoA took 2.44 ms and AoS took 4.39 ms. The CSV column `modeled_layout_gb_s` uses the layout byte model and the best time. Measuring physical memory traffic requires hardware counters.
 
 Click either figure for its vector PDF. To repeat a point, run `./build/nbody_benchmark --layout soa --kernel force --n 8192 --reps 7`. A zero-duration sample exits with a diagnostic asking for a larger particle count.
+
+### Intel i7-13700HX measurements
+
+These numbers come from one logical CPU of an i7-13700HX pinned with `taskset`, under WSL2 (Ubuntu 24.04), with GCC 13.3 and the CMake Release build (`-O3 -march=native`, AVX2). Each number is the best of 3 to 10 calls after a warm-up call. All three layouts keep their cold fields, and AoSoA uses eight lanes per tile. WSL2 exposes no hardware counters and the clock frequency is unknown.
+
+From N = 256 to 32,768, SoA runs the gravity kernel 2.06 to 2.21 times faster than AoS, and AoSoA is within 3% of SoA from N = 512. The kernel is bound by compute, so the gap depends on what GCC vectorizes for each layout. For AoS, GCC 13 keeps one scalar square root and one scalar division per interaction. The SoA loop uses 4-wide `vsqrtpd` and `vdivpd`.
+
+The same source built for three targets on this CPU, gravity at N = 8,192, in billions of pair evaluations per second (best of 10 calls; the ratios at N = 1,024 are within 0.04 of these):
+
+| Built for | AoS | SoA | AoSoA | SoA / AoS | AoSoA / AoS |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `x86-64-v2` (SSE4.2) | 0.459 | 0.897 | 0.452 | 1.95 | 0.99 |
+| `x86-64-v3` (AVX2) | 0.458 | 0.989 | 0.982 | 2.16 | 2.15 |
+| `native` | 0.465 | 0.978 | 0.983 | 2.10 | 2.12 |
+
+Built for SSE4.2, GCC vectorizes the SoA loop two doubles at a time but leaves the 8-lane AoSoA loop scalar, so AoSoA runs at the speed of AoS.
+
+Integration step with the data in DRAM, built with `-march=native`, in millions of particle updates per second (best of 10 calls; the median is within 6%):
+
+| N | AoS array | AoS | SoA | AoSoA |
+| ---: | ---: | ---: | ---: | ---: |
+| 10<sup>6</sup> | 112 MB | 173 | 405 | 313 |
+| 3 × 10<sup>6</sup> | 336 MB | 165 | 374 | 284 |
+| 10<sup>7</sup> | 1.1 GB | 166 | 343 | 278 |
+
+AoS is 2.1 to 2.3 times slower than SoA here: the cold fields and the mass share its cache lines, so it moves about 208 to 224 bytes per particle for the 120 the step uses. With the data in cache, results varied by up to a factor of 1.6 between sweeps on this machine, so they are not reported.
+
+At N = 4,000,000, the heap tracer [heapline](https://github.com/ethan-puyaubreau/heapline) reports the same peak heap for the three layouts, 448.1 MB, within 0.03% of 112 bytes per particle. With `--split`, SoA and AoSoA peak at 320.1 MB, 29% less.
