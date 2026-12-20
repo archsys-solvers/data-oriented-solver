@@ -65,7 +65,10 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Check the target architecture
-        run: python .github/scripts/check_binary_arch.py build ${{ matrix.arch }} regression_tests test_units test_layouts test_nbody solver_benchmark nbody_benchmark
+        run: >-
+          python .github/scripts/check_binary_arch.py build ${{ matrix.arch }}
+          regression_tests test_units test_layouts test_dsl_fusion test_jacobi_2d
+          test_nbody solver_benchmark nbody_benchmark
 
       - name: Run CTest under qemu
         id: ctest

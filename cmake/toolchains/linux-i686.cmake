@@ -1,7 +1,9 @@
-# Cross build for Linux on i686 with the Ubuntu i686-linux-gnu-g++ package. CTest
+# Cross build for Linux on i686 with the Ubuntu g++-i686-linux-gnu package. CTest
 # runs the binaries with qemu-i386 (package qemu-user).
 #
-#   cmake -S . -B build/i686 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-i686.cmake -DENABLE_NATIVE_SIMD=OFF
+# Use 8-byte double alignment for the 112 B AoSCell and 32 B ColdCellMetadata.
+#   cmake -S . -B build/i686 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-i686.cmake \
+#     -DENABLE_NATIVE_SIMD=OFF -DCMAKE_CXX_FLAGS=-malign-double
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 set(CMAKE_CXX_COMPILER i686-linux-gnu-g++)
