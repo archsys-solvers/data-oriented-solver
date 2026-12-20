@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks how run_nbody.sh handles a CPU pin it cannot apply and perf counters
-# it cannot read, with stand-ins for taskset and perf. Run from anywhere:
+# it cannot read, with stand-ins for taskset, perf and Valgrind. Run from anywhere:
 #
 #   tools/nbody/test_run_nbody.sh
 #
@@ -25,7 +25,7 @@ SH
 mkdir -p "$WORK/bin-perf"
 cat > "$WORK/bin-perf/perf" <<'SH'
 #!/bin/sh
-out=/dev/stderr
+out=
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -36,14 +36,27 @@ while [ $# -gt 0 ]; do
   esac
 done
 "$@" > /dev/null; status=$?
+if [ -n "$out" ]; then exec 2> "$out"; fi
 {
   echo "1000000,,cycles,1000000,100.00,,"
   echo "<not supported>,,instructions,0,100.00,,"
   echo "5000,,cache-references,1000000,100.00,,"
   echo "500,,cache-misses,1000000,100.00,,"
   echo "200,,L1-dcache-load-misses,1000000,100.00,,"
-} > "$out"
+} >&2
 exit $status
+SH
+
+# A failed run, an incomplete summary, and four valid rows.
+cat > "$WORK/bin-perf/valgrind" <<'SH'
+#!/bin/sh
+case "$*" in
+  *"--layout aos --kernel force "*) echo "valgrind: Unrecognised instruction" >&2; exit 1 ;;
+  *"--layout soa --kernel force "*) echo "==42== D refs: 1,000" >&2; exit 0 ;;
+esac
+echo "==42== D refs: 1,000" >&2
+echo "==42== D1  misses: 50" >&2
+echo "==42== LLd misses: 10" >&2
 SH
 chmod +x "$WORK"/bin-*/*
 
@@ -62,6 +75,8 @@ PATH="$WORK/bin-perf:$PATH" PERF="$WORK/bin-perf/perf" QUICK=1 OUT_DIR="$out" "$
 [[ "$(wc -l < "$out/perf.csv")" -eq 7 ]] || fail "perf.csv should have a header and 6 rows"
 grep -q '^aos,force,8192,1000000,,,5000,500,200$' "$out/perf.csv" || fail "unexpected perf.csv row: $(sed -n 2p "$out/perf.csv")"
 grep -q instructions "$out/perf_missing.txt" || fail "perf_missing.txt does not name the missing counter"
+[[ "$(wc -l < "$out/cachegrind.csv")" -eq 5 ]] || fail "expected 4 complete cachegrind rows"
+grep -Fxq 'aosoa,force,1024,1000,50,10,5.0' "$out/cachegrind.csv" || fail "lost the next valid cachegrind row"
 grep -q '^== done' "$WORK/perf.log" || fail "the sweep did not reach its end"
 
 echo "PASS"

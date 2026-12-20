@@ -86,7 +86,10 @@ echo "== perf stat"
 PERF="${PERF:-}"
 [[ -z "$PERF" ]] && PERF="$(ls /usr/lib/linux-tools/*/perf 2>/dev/null | head -1 || true)"   # distro wrapper /usr/bin/perf fails on WSL kernels
 [[ -z "$PERF" ]] && PERF="$(command -v perf || true)"
-perf_ok() { [[ -n "$PERF" ]] && "$PERF" stat -x, -e cycles true 2>&1 | grep -qE '^[0-9]+,'; }
+perf_ok() {
+  # Drain every row so perf can finish writing under pipefail.
+  [[ -n "$PERF" ]] && "$PERF" stat -x, -e cycles true 2>&1 | grep -E '^[0-9]+,' >/dev/null
+}
 EVENTS=cycles,instructions,cache-references,cache-misses,L1-dcache-load-misses
 if perf_ok; then
   echo "layout,kernel,n,cycles,instructions,ipc,cache_references,cache_misses,l1d_load_misses" > "$OUT/perf.csv"
@@ -107,7 +110,7 @@ if perf_ok; then
       row=()
       for ev in ${EVENTS//,/ }; do
         v="$(get "$ev")"
-        [[ -z "$v" && " ${missing[*]} " != *" $ev "* ]] && missing+=("$ev")
+        [[ -z "$v" && " ${missing[*]-} " != *" $ev "* ]] && missing+=("$ev")
         row+=("$v")
       done
       cy=${row[0]}; in=${row[1]}; ipc=
@@ -149,15 +152,21 @@ if command -v valgrind >/dev/null; then
   for spec in "force $CG_FORCE" "integrate $CG_INT"; do
     set -- $spec; k=$1; n=$2
     for l in "${LAYOUTS[@]}"; do
-      log="$(valgrind --tool=cachegrind --cache-sim=yes --I1=32768,8,64 --D1="$D1" --LL="$L2" \
-        --cachegrind-out-file=/dev/null "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 1 2>&1 >/dev/null || true)"
-      num() { echo "$log" | grep -E "^==[0-9]+== $1" | head -1 | sed -E 's/^==[0-9]+== [^:]*:[ ]*//' | awk '{gsub(",","",$1); print $1}'; }
-      refs=$(num "D refs"); d1=$(num "D1  misses"); ll=$(num "LLd misses")
-      # Valgrind stops on instructions it cannot decode (AVX-512 in 3.22, for
-      # example) and then prints no data summary: skip the row, keep the sweep.
-      if [[ ! "$refs" =~ ^[0-9]+$ || ! "$d1" =~ ^[0-9]+$ || "$refs" == 0 ]]; then
-        echo "  cachegrind gave no data counts for $l $k $n, row skipped:" >&2
+      if ! log="$(valgrind --tool=cachegrind --cache-sim=yes --I1=32768,8,64 --D1="$D1" --LL="$L2" \
+        --cachegrind-out-file=/dev/null "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 1 2>&1 >/dev/null)"; then
+        echo "  cachegrind failed for $l $k $n, row skipped" >&2
         echo "$log" | grep -m1 -E "Unrecognised instruction|valgrind:|Error" >&2 || true
+        continue
+      fi
+      # A missing line leaves its count empty so we can skip just this row.
+      num() {
+        awk -v label="$1" '$1 ~ /^==[0-9]+==$/ && $2 " " $3 == label ":" {
+          gsub(",", "", $4); print $4; exit
+        }' <<< "$log"
+      }
+      refs=$(num "D refs"); d1=$(num "D1 misses"); ll=$(num "LLd misses")
+      if [[ ! "$refs" =~ ^[1-9][0-9]*$ || ! "$d1" =~ ^[0-9]+$ || ! "$ll" =~ ^[0-9]+$ ]]; then
+        echo "  cachegrind counts incomplete for $l $k $n, row skipped" >&2
         continue
       fi
       echo "$l,$k,$n,$refs,$d1,$ll,$(python3 -c "print(round(100*$d1/$refs,3))")" >> "$OUT/cachegrind.csv"
