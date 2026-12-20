@@ -54,6 +54,7 @@ jobs:
           sudo apt-get install -y -qq ${{ matrix.packages }} qemu-user
 
       - name: Configure portable C++17 build
+        id: configure
         run: |
           cmake -S . -B build \
             -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/${{ matrix.toolchain }}.cmake \
@@ -66,7 +67,7 @@ jobs:
 
       - name: Check the target architecture
         run: >-
-          python .github/scripts/check_binary_arch.py build ${{ matrix.arch }}
+          python3 .github/scripts/check_binary_arch.py build ${{ matrix.arch }}
           regression_tests test_units test_layouts test_dsl_fusion test_jacobi_2d
           test_nbody solver_benchmark nbody_benchmark
 
@@ -76,10 +77,10 @@ jobs:
 
       - name: Verify required test results
         if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
-        run: python .github/scripts/check_ctest_report.py build/ctest-results.xml
+        run: python3 .github/scripts/check_ctest_report.py build/ctest-results.xml
 
       - name: Record compiler, target and emulator
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.configure.outcome == 'success' }}
         run: |
           {
             echo "### Build"
