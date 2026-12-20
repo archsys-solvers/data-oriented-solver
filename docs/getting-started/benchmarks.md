@@ -112,7 +112,13 @@ Click either figure for its vector PDF. To repeat a point, run `./build/nbody_be
 
 ### Intel i7-13700HX measurements
 
-These numbers come from one logical CPU of an i7-13700HX pinned with `taskset`, under WSL2 (Ubuntu 24.04), with GCC 13.3 and the CMake Release build (`-O3 -march=native`, AVX2). Each number is the best of 3 to 10 calls after a warm-up call. All three layouts keep their cold fields, and AoSoA uses eight lanes per tile. WSL2 exposes no hardware counters and the clock frequency is unknown.
+Ethan Puyaubreau ran the benchmarks on one logical CPU of an i7-13700HX under WSL2 (Ubuntu 24.04). He pinned the process with `taskset` and used GCC 13.3 in Release mode. All three layouts kept their cold fields. AoSoA used eight lanes per tile. Hardware counters and clock frequency were unavailable for these runs.
+
+[![Intel i7-13700HX throughput. At 8,192 particles, AoSoA rises from 0.452 to 0.982 billion pairs per second between x86-64-v2 and x86-64-v3. SoA leads integration at all three sizes.](../assets/fig_nbody_i7.png)](../assets/fig_nbody_i7.pdf)
+
+The figure shows the best of 10 timed calls after one warm-up. The full gravity sweep used 3 to 10 timed calls per point.
+
+#### Gravity by compiler target
 
 From N = 256 to 32,768, SoA runs the gravity kernel 2.06 to 2.21 times faster than AoS, and AoSoA is within 3% of SoA from N = 512. The kernel is bound by compute, so the gap depends on what GCC vectorizes for each layout. For AoS, GCC 13 keeps one scalar square root and one scalar division per interaction. The SoA loop uses 4-wide `vsqrtpd` and `vdivpd`.
 
@@ -146,7 +152,9 @@ done
 
 Each `gravity.csv` contains three rows. Divide each layout's `g_work_per_s` by the AoS value in the same file to get its speedup.
 
-Integration step with the data in DRAM, built with `-march=native`, in millions of particle updates per second (best of 10 calls; the median is within 6%):
+#### Integration by particle count
+
+The native build (`-O3 -march=native`, AVX2) reports millions of particle updates per second. The median was within 6% of the best of 10 calls.
 
 | N | AoS array | AoS | SoA | AoSoA |
 | ---: | ---: | ---: | ---: | ---: |
