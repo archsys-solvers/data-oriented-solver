@@ -1,4 +1,4 @@
-# Cross build for Linux on riscv64 with the Ubuntu riscv64-linux-gnu-g++ package. CTest
+# Cross build for Linux on riscv64 with the Ubuntu g++-riscv64-linux-gnu package. CTest
 # runs the binaries with qemu-riscv64 (package qemu-user).
 #
 #   cmake -S . -B build/riscv64 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-riscv64.cmake -DENABLE_NATIVE_SIMD=OFF

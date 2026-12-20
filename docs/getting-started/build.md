@@ -72,8 +72,6 @@ CMake enables `ENABLE_NATIVE_SIMD` by default. The extra compiler flag depends o
 
 On Apple Silicon, AppleClang 21 uses `-O3 -std=c++17` in Release builds. On Windows x64, the default MSVC build targets AVX2.
 
-CI also cross-builds the portable configuration for 64-bit RISC-V, ppc64le and i686 and runs the tests under qemu. The toolchain files are in `cmake/toolchains/`. On i686, add `-malign-double`: the i386 ABI aligns `double` to 4 bytes in a struct, which makes `AoSCell` 92 B instead of 112 B.
-
 To test without these extra flags, use a separate build directory so you can compare both builds.
 
 ```bash
@@ -81,6 +79,20 @@ cmake -S . -B build-portable -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
 cmake --build build-portable --config Release --parallel
 ctest --test-dir build-portable -C Release --output-on-failure
 ```
+
+## Cross-build for Linux
+
+CI runs 37 tests under QEMU for RISC-V 64, ppc64le and i686. On Ubuntu 24.04, use a separate build directory for each target. For example, to repeat the i686 job:
+
+```bash
+sudo apt-get install g++-i686-linux-gnu qemu-user
+cmake -S . -B build/i686 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-i686.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF -DCMAKE_CXX_FLAGS=-malign-double
+cmake --build build/i686 --parallel
+ctest --test-dir build/i686 --output-on-failure
+```
+
+The default i686 ABI aligns `double` to 4 bytes. The `-malign-double` flag restores the 112 B cell and 32 B metadata layouts used in the tests. Use the same alignment for any code that shares these records. The RISC-V and ppc64le builds use their default alignment.
 
 ## Minimal 2D Jacobi Example
 

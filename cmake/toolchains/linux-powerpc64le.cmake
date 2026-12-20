@@ -1,4 +1,4 @@
-# Cross build for Linux on powerpc64le with the Ubuntu powerpc64le-linux-gnu-g++ package. CTest
+# Cross build for Linux on powerpc64le with the Ubuntu g++-powerpc64le-linux-gnu package. CTest
 # runs the binaries with qemu-ppc64le (package qemu-user).
 #
 #   cmake -S . -B build/powerpc64le -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-powerpc64le.cmake -DENABLE_NATIVE_SIMD=OFF
