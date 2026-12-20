@@ -8,6 +8,9 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+#if defined(__ARM_FEATURE_SVE)
+#include <arm_sve.h>
+#endif
 
 namespace dos {
 using std::size_t;
@@ -85,7 +88,9 @@ void detect_simd_isa(std::string& isa_out, size_t& width_bits_out) {
     width_bits_out = 128;
 #elif defined(__ARM_FEATURE_SVE)
     isa_out = "ARM64 SVE";
-    width_bits_out = 0; // SVE vector length is selected at runtime.
+    // The SVE vector length is set by the hardware and the kernel, so read it
+    // at run time: svcntb() counts the bytes in one vector.
+    width_bits_out = static_cast<size_t>(svcntb()) * 8;
 #elif defined(__ARM_NEON) || defined(__aarch64__) || defined(_M_ARM64)
     isa_out = "ARM64 NEON (ASIMD)";
     width_bits_out = 128;

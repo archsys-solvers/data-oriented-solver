@@ -1,14 +1,24 @@
 # Continuous integration
 
-Each pull request to `Master` or `main` starts 12 jobs. Pushes to either branch run the same checks. To repeat a check on a branch, select its workflow under **Actions**, then choose **Run workflow**.
+Each pull request to `Master` or `main` starts 15 jobs. Pushes to either branch run the same checks. To repeat a check on a branch, select its workflow under **Actions**, then choose **Run workflow**.
 
 | Workflow | Configurations | What a pass tells the reviewer |
 | --- | --- | --- |
-| [Build and CTest](workflows/ci.yml) | Ubuntu GCC Release and Debug, Ubuntu Clang Release, macOS AppleClang Release, Windows MSVC Release | The C++17 targets build and each of the 37 required tests passes. |
+| [Build and CTest](workflows/ci.yml) | Ubuntu x86_64 GCC Release and Debug, Ubuntu x86_64 Clang Release, Ubuntu ARM64 GCC Release, macOS ARM64 and x86_64 AppleClang Release, Windows x64 and ARM64 MSVC Release | The C++17 targets build for the runner's architecture and each of the 37 required tests passes. |
 | [Sanitizers](workflows/sanitizers.yml) | Ubuntu Clang Debug | All 37 cases and the quick benchmark complete with address, leak and undefined behavior checks enabled. |
 | [SonarCloud Code Analysis](workflows/sonarcloud.yml) | Ubuntu 24.04, GCC 13, Debug | Checks 37 tests, exports line and branch coverage and waits for the SonarCloud quality gate on trusted builds. |
 | [Benchmark smoke checks](workflows/benchmarks.yml) | Ubuntu GCC, Ubuntu Clang, macOS AppleClang | The quick run produces a data row in each of 4 CSV tables and a readable JSON profile with a CPU architecture. The n-body benchmark prints one row for each of its 3 layouts and 2 kernels. |
 | [C++17 public API](workflows/public-api.yml) | Ubuntu GCC and Clang | Each public header compiles as the only include in a translation unit. A separate application links `dos::solvers` and `dos::dsl` and checks one Jacobi update. |
+
+## Check a target architecture
+
+After the build, each Build and CTest job reads the headers of the test and benchmark executables and checks their CPU architecture, so that an emulated or cross-built binary does not pass by mistake. The job summary lists each executable with its architecture. To check a local build:
+
+```sh
+python3 .github/scripts/check_binary_arch.py build x86_64 test_units solver_benchmark nbody_benchmark
+```
+
+The Windows ARM64 job configures Visual Studio with `-A ARM64`.
 
 ## Reproduce the public API check
 
