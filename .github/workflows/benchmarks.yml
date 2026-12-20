@@ -120,8 +120,16 @@ jobs:
           set -euo pipefail
           for layout in aos soa aosoa; do
             for kernel in force integrate; do
-              "$BIN/nbody_benchmark" --layout "$layout" --kernel "$kernel" --n 1000 --reps 2 \
-                | tr -d '\r' | grep -q "^$layout,$kernel,1000,"
+              row=$("$BIN/nbody_benchmark" --layout "$layout" --kernel "$kernel" --n 1000 --reps 2)
+              if ! tr -d '\r' <<< "$row" | awk -F, -v layout="$layout" -v kernel="$kernel" '
+                END {
+                  valid = NR == 1 && NF == 12 && $1 == layout && $2 == kernel &&
+                          $3 == 1000 && $4 == 2 && $6 + 0 > 0 && $7 + 0 >= $6 + 0 && $12 != ""
+                  exit !valid
+                }'; then
+                echo "Unexpected n-body row for $layout $kernel: $row" >&2
+                exit 1
+              fi
             done
           done
 
