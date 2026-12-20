@@ -17,8 +17,14 @@ MACHO = {0x00000007: "x86", 0x01000007: "x86_64", 0x0000000C: "arm", 0x0100000C:
 
 
 def architecture(path):
-    data = path.read_bytes()[:4096]
-    if data[:4] == b"\x7fELF":
+    with path.open("rb") as executable:
+        data = executable.read(64)
+        if data[:2] == b"MZ" and len(data) == 64:
+            executable.seek(struct.unpack_from("<I", data, 0x3C)[0])
+            header = executable.read(6)
+            if len(header) == 6 and header[:4] == b"PE\0\0":
+                return PE.get(struct.unpack_from("<H", header, 4)[0], "unknown")
+    if data[:4] == b"\x7fELF" and len(data) >= 20:
         bits = 64 if data[4] == 2 else 32
         order = "<" if data[5] == 1 else ">"
         name = ELF.get(struct.unpack_from(order + "H", data, 18)[0], "unknown")
@@ -27,11 +33,7 @@ def architecture(path):
         if name == "ppc64":
             name += "le" if order == "<" else ""
         return name
-    if data[:2] == b"MZ":
-        offset = struct.unpack_from("<I", data, 0x3C)[0]
-        if data[offset:offset + 4] == b"PE\0\0":
-            return PE.get(struct.unpack_from("<H", data, offset + 4)[0], "unknown")
-    if data[:4] in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
+    if len(data) >= 8 and data[:4] in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
         return MACHO.get(struct.unpack_from("<i", data, 4)[0], "unknown")
     return "not an executable"
 
