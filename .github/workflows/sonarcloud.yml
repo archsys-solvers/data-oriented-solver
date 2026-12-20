@@ -20,6 +20,8 @@ jobs:
     name: C++17 analysis and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      COVERAGE_FILE: ${{ github.workspace }}/build/sonar/.coverage
 
     steps:
       - name: Check out source with full history
@@ -41,10 +43,15 @@ jobs:
       - name: Build the solver and tests
         run: cmake --build build/sonar --parallel 2
 
-      - name: Install Python coverage reporter
+      - name: Set up Node for the documentation tests
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+
+      - name: Install Python coverage and plotting tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y python3-coverage
+          sudo apt-get install -y --no-install-recommends python3-coverage python3-matplotlib
 
       - name: Run all required CTest cases
         id: ctest
@@ -52,11 +59,13 @@ jobs:
 
       - name: Verify required test results
         if: ${{ !cancelled() && steps.ctest.outcome != 'skipped' }}
-        env:
-          COVERAGE_FILE: build/sonar/.coverage
-        run: |
-          /usr/bin/python3 -m coverage run .github/scripts/check_ctest_report.py build/sonar/ctest-results.xml
-          /usr/bin/python3 -m coverage xml -o build/sonar/python-coverage.xml
+        run: /usr/bin/python3 -m coverage run .github/scripts/check_ctest_report.py build/sonar/ctest-results.xml
+
+      - name: Verify the architecture of all eight binaries
+        run: >-
+          /usr/bin/python3 -m coverage run --append .github/scripts/check_binary_arch.py build/sonar x86_64
+          regression_tests test_units test_layouts test_dsl_fusion test_jacobi_2d
+          test_nbody solver_benchmark nbody_benchmark
 
       - name: Exercise the instrumented random query loops
         working-directory: build/sonar
@@ -66,13 +75,45 @@ jobs:
         working-directory: build/sonar
         run: |
           set -euo pipefail
-          ./nbody_benchmark --header > /dev/null
-          for layout in aos soa aosoa; do
-            for kernel in force integrate; do
-              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 64 --reps 1 > /dev/null
-              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 61 --reps 1 --split > /dev/null
+          ./nbody_benchmark --help
+          for kernel in force integrate; do
+            ./nbody_benchmark --header > "sweep_${kernel}.csv"
+            for layout in aos soa aosoa; do
+              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 1024 --reps 1 >> "sweep_${kernel}.csv"
+              ./nbody_benchmark --layout "$layout" --kernel "$kernel" --n 1021 --reps 1 --split > /dev/null
             done
           done
+
+          expect_usage_error() {
+            local code=0
+            ./nbody_benchmark "$@" || code=$?
+            [[ "$code" == 2 ]]
+          }
+          expect_usage_error --n 0
+          expect_usage_error --n 10x
+          expect_usage_error --reps 0
+          expect_usage_error --reps 1.5
+          expect_usage_error --layout invalid
+          expect_usage_error --kernel invalid
+          expect_usage_error --kernel
+
+      - name: Test Python tools and plot the benchmark output
+        run: |
+          /usr/bin/python3 -m coverage run --append -m unittest discover -s tests/tooling
+          /usr/bin/python3 -m coverage run --append tools/nbody/plot_nbody.py build/sonar
+          for kernel in force integrate; do
+            test -s "build/sonar/fig_nbody_${kernel}.png"
+            test -s "build/sonar/fig_nbody_${kernel}.pdf"
+          done
+          /usr/bin/python3 -m coverage xml --omit='tests/*' -o build/sonar/python-coverage.xml
+
+      - name: Test documentation UI and export JavaScript coverage
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-include='docs/javascripts/solver-ui.js'
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=build/sonar/lcov.info
+          tests/tooling/solver-ui.test.cjs
 
       - name: Generate C++ line and branch coverage
         run: |

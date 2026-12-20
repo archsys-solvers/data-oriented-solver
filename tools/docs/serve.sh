@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 PYTHON_BIN="${DOCS_PYTHON:-.venv/bin/python}"
 ZENSICAL_BIN="${DOCS_ZENSICAL:-.venv/bin/zensical}"
 
-if [ ! -x "$ZENSICAL_BIN" ]; then
+if [[ ! -x "$ZENSICAL_BIN" ]]; then
   python3 -m venv .venv
   .venv/bin/pip install -q -r requirements-docs.txt
   PYTHON_BIN=".venv/bin/python"
@@ -18,7 +18,7 @@ fi
 echo "==> Syncing documentation assets"
 "$PYTHON_BIN" tools/docs/sync_assets.py
 
-if [ "${1:-}" = "check" ]; then
+if [[ "${1:-}" == "check" ]]; then
   if command -v node >/dev/null 2>&1; then
     echo "==> Checking JavaScript syntax"
     node --check docs/javascripts/solver-ui.js

@@ -22,7 +22,7 @@ def site_prefix() -> str:
 
 
 PREFIX = site_prefix()
-BASE = f"http://site.local{PREFIX}"
+BASE = f"https://site.local{PREFIX}"
 
 
 class Collector(HTMLParser):

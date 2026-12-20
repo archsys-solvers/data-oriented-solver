@@ -60,21 +60,19 @@ int main() {
     ParticlesSoA soa(2, true);
     ParticlesAoSoA<8> aosoa8(2, true);
     ParticlesAoSoA<4> aosoa4(2);
-    const bool analytic =
-        two_body<ParticlesAoS>(aos, [](ParticlesAoS& s, std::size_t i, double x) {
-            ParticleRecord& p = s.data()[i]; p.x = x; p.y = p.z = 0; p.m = 1;
-        }) &&
-        two_body<ParticlesSoA>(soa, [](ParticlesSoA& s, std::size_t i, double x) {
-            s.data(ParticlesSoA::x)[i] = x; s.data(ParticlesSoA::y)[i] = 0;
-            s.data(ParticlesSoA::z)[i] = 0; s.data(ParticlesSoA::m)[i] = 1;
-        }) &&
-        two_body<ParticlesAoSoA<8>>(aosoa8, [](ParticlesAoSoA<8>& s, std::size_t i, double x) {
-            auto& t = s.data()[0]; t.x[i] = x; t.y[i] = t.z[i] = 0; t.m[i] = 1;
-        }) &&
-        two_body<ParticlesAoSoA<4>>(aosoa4, [](ParticlesAoSoA<4>& s, std::size_t i, double x) {
-            auto& t = s.data()[0]; t.x[i] = x; t.y[i] = t.z[i] = 0; t.m[i] = 1;
-        });
-    if (!analytic) return 3;
+    const bool aos_ok = two_body<ParticlesAoS>(aos, [](ParticlesAoS& s, std::size_t i, double x) {
+        ParticleRecord& p = s.data()[i]; p.x = x; p.y = p.z = 0; p.m = 1;
+    });
+    const bool soa_ok = two_body<ParticlesSoA>(soa, [](ParticlesSoA& s, std::size_t i, double x) {
+        s.data(ParticlesSoA::x)[i] = x; s.data(ParticlesSoA::y)[i] = 0;
+        s.data(ParticlesSoA::z)[i] = 0; s.data(ParticlesSoA::m)[i] = 1;
+    });
+    const auto place_in_tile = [](auto& s, std::size_t i, double x) {
+        auto& t = s.data()[0]; t.x[i] = x; t.y[i] = t.z[i] = 0; t.m[i] = 1;
+    };
+    const bool tile8_ok = two_body<ParticlesAoSoA<8>>(aosoa8, place_in_tile);
+    const bool tile4_ok = two_body<ParticlesAoSoA<4>>(aosoa4, place_in_tile);
+    if (!aos_ok || !soa_ok || !tile8_ok || !tile4_ok) return 3;
 
     for (double invalid : {0.0, -1.0, std::numeric_limits<double>::infinity(),
                            std::numeric_limits<double>::quiet_NaN()}) {

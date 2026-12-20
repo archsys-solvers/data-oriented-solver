@@ -139,6 +139,8 @@
     const s = document.createElement("script");
     s.dataset.name = "BMC-Widget";
     s.dataset.cfasync = "false";
+    s.crossOrigin = "anonymous";
+    s.integrity = "sha384-Ix5rVKHOmV5CEwVkvVF0OJsmX53F8y01q+sE3+b41ZLmPZWgufB7atrf9pwA7r1e";
     s.src = "https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js";
     s.dataset.id = "ahmed.ezzouine";
     s.dataset.description = "Support me on Buy me a coffee!";

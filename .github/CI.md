@@ -83,7 +83,15 @@ If the job stops during compilation, open the first failing build step. If CTest
 3. Create a token with Execute Analysis permission and save it as `SONAR_TOKEN` in GitHub under **Settings > Secrets and variables > Actions**.
 4. Run **SonarCloud Code Analysis** on `Master` to establish the baseline before reviewing pull request results.
 
-CMake exports the compiler commands during configuration. GCC records execution counts during CTest. gcovr 8.4 exports coverage for `include/` and `src/`, including compiled benchmark code with zero executions. Only the final scan step receives the token. Fork pull requests and Dependabot runs build and check coverage locally on the runner and skip the upload.
+CMake exports the compiler commands during configuration. Each run checks 37 CTest cases and the architecture of 8 executables. The scanner reads 3 reports from `build/sonar/`.
+
+| Report | What it measures |
+| --- | --- |
+| `coverage.xml` | GCC 13 and gcovr 8.4 record line and branch coverage in `include/` and `src/` during CTest and benchmark runs. |
+| `python-coverage.xml` | Coverage.py combines the CTest and binary checks, link checker tests and n-body plots. |
+| `lcov.info` | Node 22 records coverage of `docs/javascripts/solver-ui.js` without loading third-party scripts. |
+
+SonarCloud still analyzes `tests/` for issues. Only the test harness is excluded from coverage. The final scan receives the token and waits up to 300 seconds for the quality gate. Fork pull requests and Dependabot runs generate the reports and skip the upload.
 
 ## Reproduce the sanitizer check
 
