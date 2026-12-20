@@ -109,3 +109,59 @@ The gravity plot divides $N^2$ pair evaluations, including self terms, by the me
 The integration plot divides $120N$ useful bytes (nine double reads and six writes per particle) by the median time. At 1,048,576 particles, AoSoA took 2.44 ms and AoS took 4.39 ms. The CSV column `modeled_layout_gb_s` uses the layout byte model and the best time. Measuring physical memory traffic requires hardware counters.
 
 Click either figure for its vector PDF. To repeat a point, run `./build/nbody_benchmark --layout soa --kernel force --n 8192 --reps 7`. A zero-duration sample exits with a diagnostic asking for a larger particle count.
+
+### Intel i7-13700HX measurements
+
+Ethan Puyaubreau ran the benchmarks on one logical CPU of an i7-13700HX under WSL2 (Ubuntu 24.04). He pinned the process with `taskset` and used GCC 13.3 in Release mode. All three layouts kept their cold fields. AoSoA used eight lanes per tile. Hardware counters and clock frequency were unavailable for these runs.
+
+[![Intel i7-13700HX throughput. At 8,192 particles, AoSoA rises from 0.452 to 0.982 billion pairs per second between x86-64-v2 and x86-64-v3. SoA leads integration at all three sizes.](../assets/fig_nbody_i7.png)](../assets/fig_nbody_i7.pdf)
+
+The figure shows the best of 10 timed calls after one warm-up. The full gravity sweep used 3 to 10 timed calls per point.
+
+#### Gravity by compiler target
+
+From N = 256 to 32,768, SoA runs the gravity kernel 2.06 to 2.21 times faster than AoS, and AoSoA is within 3% of SoA from N = 512. The kernel is bound by compute, so the gap depends on what GCC vectorizes for each layout. For AoS, GCC 13 keeps one scalar square root and one scalar division per interaction. The SoA loop uses 4-wide `vsqrtpd` and `vdivpd`.
+
+The same source built for three targets on this CPU, gravity at N = 8,192, in billions of pair evaluations per second (best of 10 calls; the ratios at N = 1,024 are within 0.04 of these):
+
+| Built for | AoS | SoA | AoSoA | SoA / AoS | AoSoA / AoS |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `x86-64-v2` (SSE4.2) | 0.459 | 0.897 | 0.452 | 1.95 | 0.99 |
+| `x86-64-v3` (AVX2) | 0.458 | 0.989 | 0.982 | 2.16 | 2.15 |
+| `native` | 0.465 | 0.978 | 0.983 | 2.10 | 2.12 |
+
+Built for SSE4.2, GCC vectorizes the SoA loop two doubles at a time but leaves the 8-lane AoSoA loop scalar, so AoSoA runs at the speed of AoS.
+
+To repeat the 8,192-particle comparison on Linux with GCC 13, pick one available logical CPU. The example uses CPU 4. Set `ENABLE_NATIVE_SIMD=OFF` so CMake does not append `-march=native` after the selected target.
+
+```bash
+cpu=4
+for target in x86-64-v2 x86-64-v3 native; do
+  dir="build/gravity-$target"
+  cmake -S . -B "$dir" -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_NATIVE_SIMD=OFF -DCMAKE_CXX_FLAGS="-march=$target" \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  cmake --build "$dir" --target nbody_benchmark --parallel
+  "$dir/nbody_benchmark" --header > "$dir/gravity.csv"
+  for layout in aos soa aosoa; do
+    taskset -c "$cpu" "$dir/nbody_benchmark" --layout "$layout" \
+      --kernel force --n 8192 --reps 10 >> "$dir/gravity.csv"
+  done
+done
+```
+
+Each `gravity.csv` contains three rows. Divide each layout's `g_work_per_s` by the AoS value in the same file to get its speedup.
+
+#### Integration by particle count
+
+The native build (`-O3 -march=native`, AVX2) reports millions of particle updates per second. The median was within 6% of the best of 10 calls.
+
+| N | AoS array | AoS | SoA | AoSoA |
+| ---: | ---: | ---: | ---: | ---: |
+| 10<sup>6</sup> | 112 MB | 173 | 405 | 313 |
+| 3 × 10<sup>6</sup> | 336 MB | 165 | 374 | 284 |
+| 10<sup>7</sup> | 1.1 GB | 166 | 343 | 278 |
+
+SoA updates 2.1 to 2.3 times as many particles per second as AoS. The benchmark models each AoS update as a 112 B read and a 112 B write. The step uses 120 B across nine reads and six writes. With the data in cache, results varied by up to a factor of 1.6 between sweeps on this machine, so they are not reported.
+
+At N = 4,000,000, the heap tracer [heapline](https://github.com/ethan-puyaubreau/heapline) reports the same peak heap for the three layouts, 448.1 MB, within 0.03% of 112 bytes per particle. With `--split`, SoA and AoSoA peak at 320.1 MB, 29% less.
