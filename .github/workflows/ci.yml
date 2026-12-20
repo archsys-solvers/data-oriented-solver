@@ -27,22 +27,44 @@ jobs:
             os: ubuntu-latest
             cxx: g++
             build_type: Release
+            arch: x86_64
           - name: Ubuntu x86_64, GCC, Debug
             os: ubuntu-latest
             cxx: g++
             build_type: Debug
+            arch: x86_64
           - name: Ubuntu x86_64, Clang, Release
             os: ubuntu-latest
             cxx: clang++
             build_type: Release
+            arch: x86_64
+          - name: Ubuntu ARM64, GCC, Release
+            os: ubuntu-24.04-arm
+            cxx: g++
+            build_type: Release
+            arch: arm64
           - name: macOS ARM64, AppleClang, Release
             os: macos-latest
             cxx: clang++
             build_type: Release
+            arch: arm64
+          - name: macOS x86_64, AppleClang, Release
+            os: macos-15-intel
+            cxx: clang++
+            build_type: Release
+            arch: x86_64
           - name: Windows x64, MSVC, Release
             os: windows-latest
             cxx: cl
             build_type: Release
+            arch: x86_64
+            vs_platform: x64
+          - name: Windows ARM64, MSVC, Release
+            os: windows-11-arm
+            cxx: cl
+            build_type: Release
+            arch: arm64
+            vs_platform: ARM64
 
     steps:
       - name: Check out source
@@ -53,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            cmake -B build -S . -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+            cmake -B build -S . -A ${{ matrix.vs_platform }} -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
           else
             cmake -B build -S . \
               -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
@@ -63,6 +85,12 @@ jobs:
       - name: Build all targets
         shell: bash
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
+
+      - name: Check the target architecture
+        run: >-
+          python .github/scripts/check_binary_arch.py build ${{ matrix.arch }}
+          regression_tests test_units test_layouts test_dsl_fusion test_jacobi_2d
+          test_nbody solver_benchmark nbody_benchmark
 
       - name: Run CTest and verify required cases
         id: ctest

@@ -1,14 +1,39 @@
 # Continuous integration
 
-Each pull request to `Master` or `main` starts 16 jobs. Pushes to either branch run the same checks. To repeat a check on a branch, select its workflow under **Actions**, then choose **Run workflow**.
+Each pull request to `Master` or `main` starts 22 jobs. Pushes to either branch run the same checks. To repeat a check on a branch, select its workflow under **Actions**, then choose **Run workflow**.
 
 | Workflow | Configurations | What a pass tells the reviewer |
 | --- | --- | --- |
-| [Build and CTest](workflows/ci.yml) | Ubuntu GCC Release and Debug, Ubuntu Clang Release, macOS AppleClang Release, Windows MSVC Release | The C++17 targets build and each of the 37 required tests passes. |
+| [Build and CTest](workflows/ci.yml) | Ubuntu x86_64 GCC Release and Debug, Ubuntu x86_64 Clang Release, Ubuntu ARM64 GCC Release, macOS ARM64 and x86_64 AppleClang Release, Windows x64 and ARM64 MSVC Release | The C++17 targets build for the runner's architecture and each of the 37 required tests passes. |
 | [Sanitizers](workflows/sanitizers.yml) | Ubuntu Clang Debug | All 37 cases and the quick benchmark complete with address, leak and undefined behavior checks enabled. |
 | [SonarCloud Code Analysis](workflows/sonarcloud.yml) | Ubuntu 24.04, GCC 13, Debug | Checks 37 tests, exports line and branch coverage and waits for the SonarCloud quality gate on trusted builds. |
 | [Benchmark smoke checks](workflows/benchmarks.yml) | Ubuntu x86_64 GCC and Clang, Ubuntu ARM64 GCC, macOS ARM64 and x86_64 AppleClang, Windows x64 and ARM64 MSVC | The quick run produces a data row in each of 4 CSV tables and a JSON profile whose `cpu_arch` matches the runner. The n-body benchmark prints one row for each of its 3 layouts and 2 kernels. |
+| [Experimental Linux targets](workflows/experimental-targets.yml) | RV64GC, ppc64le and i686, GCC 13 cross builds run under qemu-user | The portable build (`ENABLE_NATIVE_SIMD=OFF`) compiles for each target and the 37 required tests pass under emulation. These jobs report a failure without failing the run. |
 | [C++17 public API](workflows/public-api.yml) | Ubuntu GCC and Clang | Each public header compiles as the only include in a translation unit. A separate application links `dos::solvers` and `dos::dsl` and checks one Jacobi update. |
+
+## Check a target architecture
+
+After the build, each Build and CTest job reads the headers of the test and benchmark executables and checks their CPU architecture, so that an emulated or cross-built binary does not pass by mistake. The job summary lists each executable with its architecture. To check a local build:
+
+```sh
+python3 .github/scripts/check_binary_arch.py build x86_64 test_units solver_benchmark nbody_benchmark
+```
+
+The Windows ARM64 job configures Visual Studio with `-A ARM64`.
+
+## Reproduce an experimental target
+
+On Ubuntu 24.04, install the cross compiler and qemu, then use the toolchain file of the target. CTest runs each test through qemu.
+
+```sh
+sudo apt-get install g++-riscv64-linux-gnu qemu-user
+cmake -S . -B build/riscv64 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-riscv64.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_SIMD=OFF
+cmake --build build/riscv64 --parallel
+ctest --test-dir build/riscv64 --output-on-failure
+```
+
+Use `linux-powerpc64le` with `g++-powerpc64le-linux-gnu`, or `linux-i686` with `g++-i686-linux-gnu`. The i386 ABI aligns `double` to 4 bytes inside a struct, so without `-DCMAKE_CXX_FLAGS=-malign-double` the build stops on the `static_assert` checks: `AoSCell` is 92 B instead of 112 B and `ColdCellMetadata` 28 B instead of 32 B. With the flag, the 37 cases pass. The flag changes the ABI of every struct holding a `double`, so link only code built with it.
 
 ## Reproduce the public API check
 
