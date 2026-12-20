@@ -126,6 +126,26 @@ The same source built for three targets on this CPU, gravity at N = 8,192, in bi
 
 Built for SSE4.2, GCC vectorizes the SoA loop two doubles at a time but leaves the 8-lane AoSoA loop scalar, so AoSoA runs at the speed of AoS.
 
+To repeat the 8,192-particle comparison on Linux with GCC 13, pick one available logical CPU. The example uses CPU 4. Set `ENABLE_NATIVE_SIMD=OFF` so CMake does not append `-march=native` after the selected target.
+
+```bash
+cpu=4
+for target in x86-64-v2 x86-64-v3 native; do
+  dir="build/gravity-$target"
+  cmake -S . -B "$dir" -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_NATIVE_SIMD=OFF -DCMAKE_CXX_FLAGS="-march=$target" \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  cmake --build "$dir" --target nbody_benchmark --parallel
+  "$dir/nbody_benchmark" --header > "$dir/gravity.csv"
+  for layout in aos soa aosoa; do
+    taskset -c "$cpu" "$dir/nbody_benchmark" --layout "$layout" \
+      --kernel force --n 8192 --reps 10 >> "$dir/gravity.csv"
+  done
+done
+```
+
+Each `gravity.csv` contains three rows. Divide each layout's `g_work_per_s` by the AoS value in the same file to get its speedup.
+
 Integration step with the data in DRAM, built with `-march=native`, in millions of particle updates per second (best of 10 calls; the median is within 6%):
 
 | N | AoS array | AoS | SoA | AoSoA |
@@ -134,6 +154,6 @@ Integration step with the data in DRAM, built with `-march=native`, in millions 
 | 3 × 10<sup>6</sup> | 336 MB | 165 | 374 | 284 |
 | 10<sup>7</sup> | 1.1 GB | 166 | 343 | 278 |
 
-AoS is 2.1 to 2.3 times slower than SoA here: the cold fields and the mass share its cache lines, so it moves about 208 to 224 bytes per particle for the 120 the step uses. With the data in cache, results varied by up to a factor of 1.6 between sweeps on this machine, so they are not reported.
+SoA updates 2.1 to 2.3 times as many particles per second as AoS. The benchmark models each AoS update as a 112 B read and a 112 B write. The step uses 120 B across nine reads and six writes. With the data in cache, results varied by up to a factor of 1.6 between sweeps on this machine, so they are not reported.
 
 At N = 4,000,000, the heap tracer [heapline](https://github.com/ethan-puyaubreau/heapline) reports the same peak heap for the three layouts, 448.1 MB, within 0.03% of 112 bytes per particle. With `--split`, SoA and AoSoA peak at 320.1 MB, 29% less.
