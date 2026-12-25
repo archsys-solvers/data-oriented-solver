@@ -92,7 +92,7 @@ This ensures full reproducibility when sharing or comparing benchmark data acros
 ./build/nbody_benchmark --layout aosoa --kernel integrate --n 4000000 --reps 10 --split
 ```
 
-`--split` leaves out the cold fields of the SoA and AoSoA layouts. [`tools/nbody/run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/run_nbody.sh) runs the sweep on Linux, with `perf stat`, cachegrind and an optional heap tracer when they are installed, and writes CSV files to `nbody_results/local/`.
+`--split` leaves out the cold fields of the SoA and AoSoA layouts. [`tools/nbody/run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/run_nbody.sh) runs the sweep on Linux, with `perf stat`, cachegrind and an optional heap tracer when they are installed, and writes CSV files to `nbody_results/local/`. With `PIN_CPU` set, it stops before building if `taskset` cannot pin to that CPU. A counter that `perf` cannot read is left empty in `perf.csv` and named in `perf_missing.txt`, and a cachegrind run that gives no counts is skipped; the rest of the sweep continues. [`tools/nbody/test_run_nbody.sh`](https://github.com/archsys-solvers/data-oriented-solver/blob/Master/tools/nbody/test_run_nbody.sh) checks both cases with stand-ins for `taskset` and `perf`.
 
 When comparing two machines, use a fresh output directory under `nbody_results/local/` for each run. Keep `machine.txt` with the CSV files to record the full source commit. With Makefiles or Ninja, the script also saves `nbody_compile_commands.json`. The entry for `nbody_main.cpp` gives the exact compiler command, including flags such as `-march=native` and the n-body target's floating-point options.
 

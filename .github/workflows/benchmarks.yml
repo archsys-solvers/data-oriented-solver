@@ -133,6 +133,10 @@ jobs:
             done
           done
 
+      - name: Check how the n-body runner handles a missing pin and perf counter
+        if: runner.os == 'Linux'
+        run: tools/nbody/test_run_nbody.sh
+
       - name: Write benchmark summary
         run: |
           echo "Quick run on ${{ matrix.cpu_arch }} completed with 4 result tables and 1 hardware profile; the n-body benchmark ran each of its 3 layouts and 2 kernels." >> "$GITHUB_STEP_SUMMARY"

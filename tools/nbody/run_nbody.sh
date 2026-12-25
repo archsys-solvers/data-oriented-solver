@@ -4,13 +4,16 @@
 #
 #   tools/nbody/run_nbody.sh            full run
 #   QUICK=1 tools/nbody/run_nbody.sh    short sweep (smoke test)
-#   PIN_CPU=4                           CPU used by taskset (default: no pinning)
+#   PIN_CPU=4                           CPU used by taskset (default: no pinning);
+#                                       the run stops if taskset cannot pin to it
+#   PERF=/path/to/perf                  perf binary (default: linux-tools, then PATH)
 #   HEAPLINE_DIR=/path/to/heapline      source tree of the heapline heap tracer
 #                                       (https://github.com/ethan-puyaubreau/heapline);
 #                                       the footprint step runs only when it is set
 #
-# perf and valgrind are optional too: a missing tool skips its step. Their
-# counts cover the whole process, initialization included, not only the kernel.
+# perf and valgrind are optional too: a missing tool skips its step, and a
+# counter that perf cannot read is left empty in perf.csv. Their counts cover
+# the whole process, initialization included, not only the kernel.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,7 +25,19 @@ QUICK="${QUICK:-0}"
 LAYOUTS=(aos soa aosoa)
 mkdir -p "$OUT"
 
-pin() { if [[ -n "$PIN_CPU" ]] && command -v taskset >/dev/null; then taskset -c "$PIN_CPU" "$@"; else "$@"; fi; }
+# Check the pin before building, so that no timing runs on an unpinned CPU
+# while machine.txt reports a pinned one.
+if [[ -n "$PIN_CPU" ]]; then
+  if ! command -v taskset >/dev/null; then
+    echo "PIN_CPU=$PIN_CPU is set but taskset is not installed (util-linux)." >&2
+    exit 1
+  fi
+  if ! taskset -c "$PIN_CPU" true 2>/dev/null; then
+    echo "taskset cannot pin to CPU $PIN_CPU on this machine." >&2
+    exit 1
+  fi
+fi
+pin() { if [[ -n "$PIN_CPU" ]]; then taskset -c "$PIN_CPU" "$@"; else "$@"; fi; }
 
 echo "== build"
 cmake -S "$ROOT" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release \
@@ -68,30 +83,52 @@ done
 
 # ---------------------------------------------------------------- 2. perf stat
 echo "== perf stat"
-PERF="$(ls /usr/lib/linux-tools/*/perf 2>/dev/null | head -1 || true)"   # distro wrapper /usr/bin/perf fails on WSL kernels
+PERF="${PERF:-}"
+[[ -z "$PERF" ]] && PERF="$(ls /usr/lib/linux-tools/*/perf 2>/dev/null | head -1 || true)"   # distro wrapper /usr/bin/perf fails on WSL kernels
 [[ -z "$PERF" ]] && PERF="$(command -v perf || true)"
-perf_ok() { [[ -n "$PERF" ]] && "$PERF" stat -x, -e cycles true 2>&1 | grep -qE '^[0-9]+,'; }
+perf_ok() {
+  # Drain every row so perf can finish writing under pipefail.
+  [[ -n "$PERF" ]] && "$PERF" stat -x, -e cycles true 2>&1 | grep -E '^[0-9]+,' >/dev/null
+}
 EVENTS=cycles,instructions,cache-references,cache-misses,L1-dcache-load-misses
 if perf_ok; then
   echo "layout,kernel,n,cycles,instructions,ipc,cache_references,cache_misses,l1d_load_misses" > "$OUT/perf.csv"
   rm -f "$OUT/perf_unavailable.txt"
+  # Prints the count of one event, or nothing if perf did not count it
+  # (missing row, <not supported> or <not counted>).
+  # Hybrid CPUs name the events cpu_core/cycles/ and so on.
+  get() { grep -E ",(cpu_core/)?$1/?," "$OUT/.perf_raw" | head -1 | cut -d, -f1 | grep -E '^[0-9]+$' || true; }
+  missing=()
   for spec in "force 8192" "integrate 4000000"; do
     set -- $spec; k=$1; n=$2
     for l in "${LAYOUTS[@]}"; do
-      "$PERF" stat -x, -e "$EVENTS" -o "$OUT/.perf_raw" -- $( [[ -n "$PIN_CPU" ]] && echo taskset -c "$PIN_CPU" ) \
-        "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 3 > /dev/null
-      # Hybrid CPUs name the events cpu_core/cycles/ and so on.
-      get() { grep -E ",(cpu_core/)?$1/?," "$OUT/.perf_raw" | head -1 | cut -d, -f1; }
-      cy=$(get cycles); in=$(get instructions)
-      echo "$l,$k,$n,$cy,$in,$(python3 -c "print(round($in/$cy,3))"),$(get cache-references),$(get cache-misses),$(get L1-dcache-load-misses)" >> "$OUT/perf.csv"
+      if ! "$PERF" stat -x, -e "$EVENTS" -o "$OUT/.perf_raw" -- $( [[ -n "$PIN_CPU" ]] && echo taskset -c "$PIN_CPU" ) \
+          "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 3 > /dev/null; then
+        echo "  perf stat failed for $l $k $n, row skipped" >&2
+        continue
+      fi
+      row=()
+      for ev in ${EVENTS//,/ }; do
+        v="$(get "$ev")"
+        [[ -z "$v" && " ${missing[*]-} " != *" $ev "* ]] && missing+=("$ev")
+        row+=("$v")
+      done
+      cy=${row[0]}; in=${row[1]}; ipc=
+      [[ -n "$cy" && -n "$in" && "$cy" != 0 ]] && ipc=$(python3 -c "print(round($in/$cy,3))")
+      echo "$l,$k,$n,$cy,$in,$ipc,${row[2]},${row[3]},${row[4]}" >> "$OUT/perf.csv"
     done
   done
   rm -f "$OUT/.perf_raw"
+  if (( ${#missing[@]} )); then
+    echo "perf did not count: ${missing[*]} (left empty in perf.csv)" | tee "$OUT/perf_missing.txt" >&2
+  else
+    rm -f "$OUT/perf_missing.txt"
+  fi
 else
   echo "Hardware counters unavailable here (WSL2/VM without PMU): perf stat reports <not supported>." \
     > "$OUT/perf_unavailable.txt"
   echo "  skipped: $(cat "$OUT/perf_unavailable.txt")"
-  rm -f "$OUT/perf.csv"
+  rm -f "$OUT/perf.csv" "$OUT/perf_missing.txt"
 fi
 
 # ----------------------------------------------------- 3. cachegrind (simulated)
@@ -115,10 +152,23 @@ if command -v valgrind >/dev/null; then
   for spec in "force $CG_FORCE" "integrate $CG_INT"; do
     set -- $spec; k=$1; n=$2
     for l in "${LAYOUTS[@]}"; do
-      log="$(valgrind --tool=cachegrind --cache-sim=yes --I1=32768,8,64 --D1="$D1" --LL="$L2" \
-        --cachegrind-out-file=/dev/null "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 1 2>&1 >/dev/null)"
-      num() { echo "$log" | grep -E "^==[0-9]+== $1" | head -1 | sed -E 's/^==[0-9]+== [^:]*:[ ]*//' | awk '{gsub(",","",$1); print $1}'; }
-      refs=$(num "D refs"); d1=$(num "D1  misses"); ll=$(num "LLd misses")
+      if ! log="$(valgrind --tool=cachegrind --cache-sim=yes --I1=32768,8,64 --D1="$D1" --LL="$L2" \
+        --cachegrind-out-file=/dev/null "$BENCH" --layout "$l" --kernel "$k" --n "$n" --reps 1 2>&1 >/dev/null)"; then
+        echo "  cachegrind failed for $l $k $n, row skipped" >&2
+        echo "$log" | grep -m1 -E "Unrecognised instruction|valgrind:|Error" >&2 || true
+        continue
+      fi
+      # A missing line leaves its count empty so we can skip just this row.
+      num() {
+        awk -v label="$1" '$1 ~ /^==[0-9]+==$/ && $2 " " $3 == label ":" {
+          gsub(",", "", $4); print $4; exit
+        }' <<< "$log"
+      }
+      refs=$(num "D refs"); d1=$(num "D1 misses"); ll=$(num "LLd misses")
+      if [[ ! "$refs" =~ ^[1-9][0-9]*$ || ! "$d1" =~ ^[0-9]+$ || ! "$ll" =~ ^[0-9]+$ ]]; then
+        echo "  cachegrind counts incomplete for $l $k $n, row skipped" >&2
+        continue
+      fi
       echo "$l,$k,$n,$refs,$d1,$ll,$(python3 -c "print(round(100*$d1/$refs,3))")" >> "$OUT/cachegrind.csv"
     done
   done
